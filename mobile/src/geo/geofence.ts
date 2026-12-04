@@ -45,6 +45,51 @@ export function checkGeofence(
   return { within: distance_m <= allowed_m, distance_m, allowed_m };
 }
 
+/** Coordenada en orden GeoJSON/MapLibre: `[longitud, latitud]`. */
+export type LngLatPair = [number, number];
+
+/**
+ * Anillo cerrado (primer punto = último) que aproxima un círculo de `radiusM` metros
+ * alrededor de `center`. Sirve para dibujar la geocerca en el mapa como polígono.
+ */
+export function circleRing(center: GeoPoint, radiusM: number, steps = 64): LngLatPair[] {
+  const angular = Math.max(radiusM, 0) / EARTH_RADIUS_M;
+  const lat1 = toRad(center.latitude);
+  const lng1 = toRad(center.longitude);
+  const ring: LngLatPair[] = [];
+  for (let i = 0; i < steps; i++) {
+    const bearing = (2 * Math.PI * i) / steps;
+    const lat2 = Math.asin(
+      Math.sin(lat1) * Math.cos(angular) + Math.cos(lat1) * Math.sin(angular) * Math.cos(bearing),
+    );
+    const lng2 =
+      lng1 +
+      Math.atan2(
+        Math.sin(bearing) * Math.sin(angular) * Math.cos(lat1),
+        Math.cos(angular) - Math.sin(lat1) * Math.sin(lat2),
+      );
+    ring.push([(lng2 * 180) / Math.PI, (lat2 * 180) / Math.PI]);
+  }
+  const first = ring[0];
+  if (first) ring.push([first[0], first[1]]);
+  return ring;
+}
+
+/** Encuadre `[oeste, sur, este, norte]` que contiene todos los puntos. */
+export function boundsOf(points: LngLatPair[]): [number, number, number, number] {
+  let west = Infinity;
+  let south = Infinity;
+  let east = -Infinity;
+  let north = -Infinity;
+  for (const [lng, lat] of points) {
+    west = Math.min(west, lng);
+    east = Math.max(east, lng);
+    south = Math.min(south, lat);
+    north = Math.max(north, lat);
+  }
+  return [west, south, east, north];
+}
+
 /** `true` si está dentro de la geocerca según la regla del contrato. */
 export function isWithin(
   site: GeofenceSite,

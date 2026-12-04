@@ -1,4 +1,4 @@
-import { checkGeofence, haversineMeters, isWithin } from '../geofence';
+import { boundsOf, checkGeofence, circleRing, haversineMeters, isWithin } from '../geofence';
 
 // Sede del contrato (Matriz, Guayaquil).
 const site = { latitude: -2.170998, longitude: -79.922359, radius_m: 150 };
@@ -61,5 +61,34 @@ describe('isWithin (regla: distance_m > radius_m + min(accuracy_m, 100) → fuer
     expect(r.allowed_m).toBe(180);
     expect(r.distance_m).toBeGreaterThan(299);
     expect(r.distance_m).toBeLessThan(301);
+  });
+});
+
+describe('circleRing', () => {
+  it('cierra el anillo y cada punto queda a radius_m del centro', () => {
+    const ring = circleRing(site, 150, 32);
+    expect(ring).toHaveLength(33);
+    expect(ring[32]).toEqual(ring[0]);
+    for (const [longitude, latitude] of ring) {
+      expect(haversineMeters(site, { latitude, longitude })).toBeCloseTo(150, 3);
+    }
+  });
+
+  it('radio 0 colapsa en el centro', () => {
+    const [lng, lat] = circleRing(site, 0, 8)[3] ?? [Number.NaN, Number.NaN];
+    expect(lng).toBeCloseTo(site.longitude, 9);
+    expect(lat).toBeCloseTo(site.latitude, 9);
+  });
+});
+
+describe('boundsOf', () => {
+  it('devuelve [oeste, sur, este, norte]', () => {
+    expect(
+      boundsOf([
+        [-79.93, -2.17],
+        [-79.92, -2.18],
+        [-79.925, -2.16],
+      ]),
+    ).toEqual([-79.93, -2.18, -79.92, -2.16]);
   });
 });

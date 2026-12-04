@@ -69,6 +69,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       { faceIDPermission: 'Usamos Face ID para confirmar tu identidad al marcar asistencia.' },
     ],
     'expo-sqlite',
+    // Mapa de la geocerca en la pantalla de marcar (MapLibre + OpenFreeMap, sin API key).
+    '@maplibre/maplibre-react-native',
     [
       'expo-build-properties',
       {

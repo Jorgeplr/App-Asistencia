@@ -37,6 +37,7 @@ import {
   type GpsFix,
   type PermissionResult,
 } from '@/geo/location';
+import { SiteMap } from '@/geo/SiteMap';
 import {
   LivenessChallenge,
   type ChallengeSnapshot,
@@ -286,6 +287,13 @@ export default function MarkScreen() {
             </>
           }
         >
+          {site ? (
+            <SiteMap
+              site={site}
+              position={phase.fix}
+              within={checkGeofence(site, phase.fix.latitude, phase.fix.longitude, phase.fix.accuracy_m).within}
+            />
+          ) : null}
           {phase.warnings.map((w) => (
             <Notice key={w} tone="warning" text={w} />
           ))}
