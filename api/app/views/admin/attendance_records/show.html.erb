@@ -1,0 +1,48 @@
+<% tz = @record.time_zone %>
+<h1>Marcación #<%= @record.id %> · <%= status_tag(@record.status) %></h1>
+
+<% if @record.flagged? || @record.rejected? || @record.pending? %>
+  <div class="actions">
+    <%= button_to "Aprobar manualmente", approve_admin_attendance_record_path(@record), method: :post, class: "btn ok",
+                  form: { class: "inline", onsubmit: "return confirm('¿Marcar como verificada?')" } %>
+  </div>
+<% end %>
+
+<div class="grid2">
+  <div>
+    <% if @record.photo.attached? %>
+      <%= image_tag admin_attendance_record_photo_path(@record), class: "photo", alt: "Foto de la marcación" %>
+    <% else %>
+      <div class="empty">Sin foto.</div>
+    <% end %>
+  </div>
+
+  <dl class="details">
+    <dt>Empleado</dt><dd><%= link_to "#{@record.employee.full_name} (#{@record.employee.code})", admin_employee_path(@record.employee) %></dd>
+    <dt>Sede</dt><dd><%= @record.site.name %> · radio <%= @record.site.radius_m %> m</dd>
+    <dt>Tipo</dt><dd><%= kind_label(@record.kind) %></dd>
+    <dt>Motivo</dt><dd><%= reason_label(@record.rejection_reason) %> <span class="muted"><%= @record.rejection_reason %></span></dd>
+    <dt>Capturada</dt><dd><%= local_time(@record.captured_at, tz, format: "%d/%m/%Y %H:%M:%S") %></dd>
+    <dt>Recibida</dt><dd><%= local_time(@record.received_at, tz, format: "%d/%m/%Y %H:%M:%S") %></dd>
+    <dt>Offline</dt><dd><%= yes_no(@record.offline) %></dd>
+    <dt>Ubicación</dt>
+    <dd>
+      <% if @record.google_maps_url %>
+        <%= link_to "#{@record.latitude}, #{@record.longitude}", @record.google_maps_url, target: "_blank", rel: "noopener" %>
+      <% else %>—<% end %>
+    </dd>
+    <dt>Precisión GPS</dt><dd><%= @record.accuracy_m ? "#{@record.accuracy_m.round(1)} m" : "—" %></dd>
+    <dt>Distancia a la sede</dt><dd><%= @record.distance_m ? "#{@record.distance_m.round(1)} m" : "—" %> · dentro: <%= yes_no(@record.within_geofence) %></dd>
+    <dt>Ubicación simulada</dt><dd><%= yes_no(@record.mocked_location) %></dd>
+    <dt>Similitud facial</dt><dd><%= score(@record.match_score) %> <span class="muted">(umbral <%= FaceMatcher.threshold %>)</span></dd>
+    <dt>Spoof</dt><dd><%= score(@record.spoof_score) %> <span class="muted">(umbral <%= AttendanceVerifier.spoof_threshold %>)</span></dd>
+    <dt>Dispositivo</dt><dd><%= @record.device ? [@record.device.platform, @record.device.model, @record.device.device_uuid].compact.join(" · ") : "—" %></dd>
+    <dt>Revisión</dt>
+    <dd><%= @record.reviewed_by ? "#{@record.reviewed_by.email} · #{local_time(@record.reviewed_at, tz)}" : "—" %></dd>
+  </dl>
+</div>
+
+<h2>Prueba de vida</h2>
+<pre><%= JSON.pretty_generate(@record.liveness || {}) %></pre>
+
+<p><%= link_to "← Volver", admin_attendance_records_path %></p>

@@ -1,0 +1,10 @@
+#!/bin/bash -e
+
+# db:prepare crea/migra la base y ejecuta db/seeds.rb sólo cuando la base es nueva.
+# admin:ensure crea el admin de ADMIN_EMAIL/ADMIN_PASSWORD si todavía no existe.
+if [ "${1}" == "./bin/rails" ] || [ "${1}" == "bundle" ]; then
+  ./bin/rails db:prepare
+  ./bin/rails admin:ensure
+fi
+
+exec "${@}"

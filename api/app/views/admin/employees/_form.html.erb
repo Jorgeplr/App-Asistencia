@@ -1,0 +1,22 @@
+<%= form_with model: [:admin, employee], class: "stack" do |f| %>
+  <% if employee.errors.any? %>
+    <div class="errors"><%= employee.errors.full_messages.to_sentence %></div>
+  <% end %>
+
+  <div><%= f.label :code, "Código" %><%= f.text_field :code, placeholder: "EMP003" %></div>
+  <div><%= f.label :document_id, "Cédula" %><%= f.text_field :document_id %></div>
+  <div><%= f.label :first_name, "Nombres" %><%= f.text_field :first_name %></div>
+  <div><%= f.label :last_name, "Apellidos" %><%= f.text_field :last_name %></div>
+  <div><%= f.label :email, "Correo" %><%= f.email_field :email %></div>
+  <div>
+    <%= f.label :password, employee.persisted? ? "Contraseña (vacío = no cambiar)" : "Contraseña inicial" %>
+    <%= f.password_field :password, autocomplete: "new-password" %>
+  </div>
+  <div><%= f.label :site_id, "Sede" %><%= f.collection_select :site_id, Site.order(:name), :id, :name %></div>
+  <div><label><%= f.check_box :active %> Activo</label></div>
+
+  <div>
+    <%= f.submit "Guardar" %>
+    <%= link_to "Cancelar", employee.persisted? ? admin_employee_path(employee) : admin_employees_path, class: "btn ghost" %>
+  </div>
+<% end %>

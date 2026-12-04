@@ -1,0 +1,6 @@
+wb = xlsx_package.workbook
+wb.add_worksheet(name: "Marcaciones") do |sheet|
+  header = wb.styles.add_style(b: true, bg_color: "1E293B", fg_color: "FFFFFF")
+  sheet.add_row AttendanceExport::HEADERS, style: header
+  @records.each { |record| sheet.add_row AttendanceExport.row(record) }
+end

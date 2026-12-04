@@ -1,0 +1,13 @@
+.env
+.env.*
+!.env.example
+*.log
+tmp/
+.DS_Store
+node_modules/
+__pycache__/
+.pytest_cache/
+*.pyc
+face-service/models/*.onnx
+face-service/tests/fixtures/private/
+api/storage/

@@ -1,0 +1,52 @@
+<h1>Marcaciones</h1>
+
+<%= form_with url: admin_attendance_records_path, method: :get, class: "filters" do %>
+  <div><label for="from">Desde</label><%= date_field_tag :from, @filters[:from], id: "from" %></div>
+  <div><label for="to">Hasta</label><%= date_field_tag :to, @filters[:to], id: "to" %></div>
+  <div>
+    <label for="site_id">Sede</label>
+    <%= select_tag :site_id, options_from_collection_for_select(Site.order(:name), :id, :name, @filters[:site_id]), include_blank: "Todas", id: "site_id" %>
+  </div>
+  <div>
+    <label for="employee_id">Empleado</label>
+    <%= select_tag :employee_id,
+                   options_for_select(Employee.order(:last_name, :first_name).map { |e| ["#{e.full_name} (#{e.code})", e.id] }, @filters[:employee_id]),
+                   include_blank: "Todos", id: "employee_id" %>
+  </div>
+  <div>
+    <label for="status">Estado</label>
+    <%= select_tag :status, options_for_select(AdminHelper::STATUS_LABELS.invert.to_a, @filters[:status]), include_blank: "Todos", id: "status" %>
+  </div>
+  <div>
+    <label for="kind">Tipo</label>
+    <%= select_tag :kind, options_for_select(AdminHelper::KIND_LABELS.invert.to_a, @filters[:kind]), include_blank: "Todos", id: "kind" %>
+  </div>
+  <div><button type="submit">Filtrar</button></div>
+  <div>
+    <%= link_to "CSV", admin_attendance_records_path(@filters.merge(format: :csv)), class: "btn ghost" %>
+    <%= link_to "Excel", admin_attendance_records_path(@filters.merge(format: :xlsx)), class: "btn ghost" %>
+  </div>
+<% end %>
+
+<% if @records.any? %>
+  <p class="muted"><%= @pagy.count %> marcaciones</p>
+  <table>
+    <tr><th>Estado</th><th>Empleado</th><th>Sede</th><th>Tipo</th><th>Capturada</th><th>Distancia</th><th>Similitud</th><th>Motivo</th><th></th></tr>
+    <% @records.each do |record| %>
+      <tr>
+        <td><%= status_tag(record.status) %><% if record.offline %> <span class="muted">offline</span><% end %></td>
+        <td><%= record.employee.full_name %> <span class="muted"><%= record.employee.code %></span></td>
+        <td><%= record.site.name %></td>
+        <td><%= kind_label(record.kind) %></td>
+        <td><%= local_time(record.captured_at, record.time_zone) %></td>
+        <td><%= record.distance_m ? "#{record.distance_m.round} m" : "—" %></td>
+        <td><%= score(record.match_score) %></td>
+        <td><%= reason_label(record.rejection_reason) %></td>
+        <td><%= link_to "Ver", admin_attendance_record_path(record) %></td>
+      </tr>
+    <% end %>
+  </table>
+  <%== pagy_nav(@pagy) if @pagy.pages > 1 %>
+<% else %>
+  <div class="empty">Sin marcaciones con estos filtros.</div>
+<% end %>

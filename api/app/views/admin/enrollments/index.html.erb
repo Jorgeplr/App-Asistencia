@@ -1,0 +1,19 @@
+<h1>Enrolamientos pendientes</h1>
+
+<% if @employees.any? %>
+  <table>
+    <tr><th>Código</th><th>Empleado</th><th>Sede</th><th>Enviado</th><th></th></tr>
+    <% @employees.each do |employee| %>
+      <tr>
+        <td><%= employee.code %></td>
+        <td><%= employee.full_name %></td>
+        <td><%= employee.site.name %></td>
+        <td><%= local_time(employee.updated_at) %></td>
+        <td><%= link_to "Revisar fotos", admin_enrollment_path(employee) %></td>
+      </tr>
+    <% end %>
+  </table>
+  <%== pagy_nav(@pagy) if @pagy.pages > 1 %>
+<% else %>
+  <div class="empty">No hay enrolamientos pendientes.</div>
+<% end %>

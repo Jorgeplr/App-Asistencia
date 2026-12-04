@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Asistencia · Admin</title>
+    <%= csrf_meta_tags %>
+    <style>
+      :root {
+        --bg: #0f172a; --panel: #1e293b; --line: #334155;
+        --text: #e2e8f0; --muted: #94a3b8; --accent: #38bdf8;
+        --ok: #4ade80; --warn: #fbbf24; --bad: #f87171; --info: #c084fc;
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; background: var(--bg); color: var(--text);
+             font: 15px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+      a { color: var(--accent); text-decoration: none; }
+      a:hover { text-decoration: underline; }
+      header { display: flex; align-items: center; gap: 24px; padding: 14px 24px;
+               background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+      header .brand { font-weight: 700; letter-spacing: .3px; }
+      header nav { display: flex; gap: 18px; flex: 1; flex-wrap: wrap; }
+      main { max-width: 1200px; margin: 0 auto; padding: 24px 16px 64px; }
+      h1 { font-size: 22px; margin: 0 0 20px; }
+      h2 { font-size: 16px; margin: 28px 0 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; }
+      .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; }
+      .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+      .card .value { font-size: 28px; font-weight: 700; }
+      .card .label { color: var(--muted); font-size: 13px; }
+      table { width: 100%; border-collapse: collapse; background: var(--panel);
+              border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+      th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--line); font-size: 14px; vertical-align: top; }
+      th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; }
+      tr:last-child td { border-bottom: none; }
+      dl.details { display: grid; grid-template-columns: 200px 1fr; gap: 8px 16px; background: var(--panel);
+                   border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin: 0; }
+      dl.details dt { color: var(--muted); font-size: 13px; }
+      dl.details dd { margin: 0; }
+      .tag { padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+      .tag.pending, .tag.face-pending { background: #422006; color: var(--warn); }
+      .tag.verified, .tag.face-approved { background: #052e16; color: var(--ok); }
+      .tag.rejected, .tag.face-rejected { background: #450a0a; color: var(--bad); }
+      .tag.flagged { background: #3b0764; color: var(--info); }
+      .tag.face-none { background: #1e293b; color: var(--muted); border: 1px solid var(--line); }
+      form.stack { background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+                   padding: 20px; max-width: 560px; display: grid; gap: 14px; }
+      form.filters { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 16px;
+                     background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+      form.filters > div { min-width: 140px; }
+      form.inline { display: inline; }
+      label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+      input[type=text], input[type=email], input[type=password], input[type=number], input[type=date],
+      select, textarea { width: 100%; padding: 9px 11px; border-radius: 7px;
+        border: 1px solid var(--line); background: #0b1220; color: var(--text); font: inherit; }
+      textarea { min-height: 80px; resize: vertical; }
+      button, .btn { display: inline-block; background: var(--accent); color: #082f49; border: none; border-radius: 7px;
+                     padding: 9px 16px; font-weight: 600; cursor: pointer; font: inherit; }
+      .btn:hover { text-decoration: none; }
+      .btn.ghost { background: transparent; color: var(--muted); border: 1px solid var(--line); }
+      .btn.danger { background: var(--bad); color: #450a0a; }
+      .btn.ok { background: var(--ok); color: #052e16; }
+      .actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 16px 0; }
+      .flash { padding: 11px 14px; border-radius: 8px; margin-bottom: 18px; }
+      .flash.notice { background: #052e16; color: var(--ok); }
+      .flash.alert { background: #450a0a; color: var(--bad); }
+      .errors { background: #450a0a; color: var(--bad); padding: 12px; border-radius: 8px; font-size: 14px; }
+      .muted { color: var(--muted); }
+      .empty { color: var(--muted); padding: 24px; text-align: center;
+               border: 1px dashed var(--line); border-radius: 10px; }
+      .photos { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+      .photos figure { margin: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+      .photos img, img.photo { width: 100%; max-width: 420px; border-radius: 8px; display: block; }
+      .photos figcaption { color: var(--muted); font-size: 13px; margin-top: 8px; }
+      pre { background: #0b1220; border: 1px solid var(--line); border-radius: 8px; padding: 12px; overflow: auto; font-size: 13px; }
+      nav.pagy { display: flex; gap: 6px; margin-top: 16px; flex-wrap: wrap; }
+      nav.pagy a { padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; }
+      nav.pagy a.current { background: var(--accent); color: #082f49; }
+      nav.pagy a:not([href]) { color: var(--muted); }
+      .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; }
+    </style>
+  </head>
+  <body>
+    <% if current_admin.present? %>
+      <header>
+        <span class="brand">🕘 Asistencia</span>
+        <nav>
+          <%= link_to "Panel", admin_root_path %>
+          <%= link_to "Marcaciones", admin_attendance_records_path %>
+          <%= link_to "Empleados", admin_employees_path %>
+          <%= link_to "Enrolamientos", admin_enrollments_path %>
+          <%= link_to "Sedes", admin_sites_path %>
+        </nav>
+        <span class="muted"><%= current_admin.email %></span>
+        <%= button_to "Salir", admin_session_path, method: :delete, class: "btn ghost" %>
+      </header>
+    <% end %>
+
+    <main>
+      <% if flash[:notice] %><div class="flash notice"><%= flash[:notice] %></div><% end %>
+      <% if flash[:alert] %><div class="flash alert"><%= flash[:alert] %></div><% end %>
+      <%= yield %>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,11 @@
+**/__pycache__
+**/*.pyc
+.pytest_cache
+.venv
+venv
+models/*.onnx
+tests/fixtures/private
+*.md
+!README.md
+Dockerfile
+.dockerignore

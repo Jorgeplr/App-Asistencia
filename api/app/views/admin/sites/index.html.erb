@@ -1,0 +1,25 @@
+<h1>Sedes</h1>
+
+<p><%= link_to "Nueva sede", new_admin_site_path, class: "btn ok" %></p>
+
+<% if @sites.any? %>
+  <table>
+    <tr><th>Nombre</th><th>Coordenadas</th><th>Radio</th><th>Zona horaria</th><th>Empleados</th><th></th></tr>
+    <% @sites.each do |site| %>
+      <tr>
+        <td><%= site.name %></td>
+        <td><%= link_to "#{site.latitude}, #{site.longitude}", site.google_maps_url, target: "_blank", rel: "noopener" %></td>
+        <td><%= site.radius_m %> m</td>
+        <td><%= site.timezone %></td>
+        <td><%= @staff.fetch(site.id, 0) %></td>
+        <td>
+          <%= link_to "Editar", edit_admin_site_path(site) %>
+          <%= button_to "Borrar", admin_site_path(site), method: :delete, class: "btn ghost",
+                        form: { class: "inline", onsubmit: "return confirm('¿Eliminar la sede?')" } %>
+        </td>
+      </tr>
+    <% end %>
+  </table>
+<% else %>
+  <div class="empty">Sin sedes.</div>
+<% end %>

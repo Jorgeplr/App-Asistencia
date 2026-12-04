@@ -1,0 +1,32 @@
+<h1>Enrolamiento · <%= @employee.full_name %> <span class="muted"><%= @employee.code %></span></h1>
+
+<p>Estado actual: <%= face_status_tag(@employee.face_status) %></p>
+
+<% if @templates.any? %>
+  <div class="photos">
+    <% @templates.each do |template| %>
+      <figure>
+        <% if template.photo.attached? %><%= image_tag admin_face_template_photo_path(template), alt: template.pose %><% end %>
+        <figcaption>
+          <strong><%= { "front" => "Frente", "left" => "Izquierda", "right" => "Derecha" }[template.pose] %></strong>
+          · <%= template.status %><br>
+          detección <%= score(template.det_score) %> · spoof <%= score(template.spoof_score) %>
+          <% issues = Array(template.quality["issues"]) %>
+          <% if issues.any? %><br>calidad: <%= issues.join(", ") %><% end %>
+        </figcaption>
+      </figure>
+    <% end %>
+  </div>
+<% else %>
+  <div class="empty">Sin fotos.</div>
+<% end %>
+
+<% if @employee.face_pending? %>
+  <div class="actions">
+    <%= button_to "Aprobar", approve_admin_enrollment_path(@employee), method: :post, class: "btn ok", form: { class: "inline" } %>
+    <%= button_to "Rechazar", reject_admin_enrollment_path(@employee), method: :post, class: "btn danger",
+                  form: { class: "inline", onsubmit: "return confirm('¿Rechazar estas fotos?')" } %>
+  </div>
+<% end %>
+
+<p><%= link_to "← Volver", admin_enrollments_path %></p>

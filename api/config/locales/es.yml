@@ -1,0 +1,38 @@
+es:
+  activerecord:
+    models:
+      admin_user: "Administrador"
+      employee: "Empleado"
+      site: "Sede"
+      device: "Dispositivo"
+      face_template: "Plantilla facial"
+      attendance_record: "Marcación"
+    attributes:
+      employee:
+        code: "Código"
+        document_id: "Cédula"
+        first_name: "Nombres"
+        last_name: "Apellidos"
+        email: "Correo"
+        password: "Contraseña"
+        site: "Sede"
+        active: "Activo"
+        face_status: "Estado facial"
+      site:
+        name: "Nombre"
+        latitude: "Latitud"
+        longitude: "Longitud"
+        radius_m: "Radio (m)"
+        timezone: "Zona horaria"
+      device:
+        device_uuid: "UUID del dispositivo"
+        employee_id: "Empleado"
+      attendance_record:
+        kind: "Tipo"
+        client_uuid: "UUID del cliente"
+        captured_at: "Hora de captura"
+        status: "Estado"
+        photo: "Foto"
+      admin_user:
+        email: "Correo"
+        password: "Contraseña"

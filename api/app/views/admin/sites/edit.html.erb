@@ -1,0 +1,5 @@
+<h1>Editar <%= @site.name %></h1>
+<% if @site.persisted? %>
+  <p><%= link_to "Ver en Google Maps", @site.google_maps_url, target: "_blank", rel: "noopener" %></p>
+<% end %>
+<%= render "form", site: @site %>

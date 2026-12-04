@@ -1,0 +1,9 @@
+fastapi==0.165.1
+# fastapi 0.165 depende de opentelemetry-api; 1.46.0 rompe su API de logs (get_logger) -> fijar 1.45.x
+opentelemetry-api==1.45.3
+uvicorn==0.55.0
+python-multipart==0.0.34
+opencv-python-headless==4.14.0.94
+numpy==2.5.5
+onnxruntime==1.32.0
+pillow==13.0.0

@@ -1,0 +1,74 @@
+<h1><%= @employee.full_name %> <span class="muted"><%= @employee.code %></span></h1>
+
+<div class="actions">
+  <%= link_to "Editar", edit_admin_employee_path(@employee), class: "btn" %>
+  <%= link_to "Marcaciones", admin_attendance_records_path(employee_id: @employee.id), class: "btn ghost" %>
+  <%= button_to "Resetear dispositivo", reset_device_admin_employee_path(@employee), method: :post, class: "btn ghost",
+                form: { class: "inline", onsubmit: "return confirm('¿Liberar el teléfono vinculado?')" } %>
+  <%= button_to "Resetear rostro", reset_face_admin_employee_path(@employee), method: :post, class: "btn ghost",
+                form: { class: "inline", onsubmit: "return confirm('Se borrarán todas las plantillas faciales. ¿Continuar?')" } %>
+  <%= button_to "Eliminar", admin_employee_path(@employee), method: :delete, class: "btn danger",
+                form: { class: "inline", onsubmit: "return confirm('Se eliminará el empleado y todas sus marcaciones. ¿Continuar?')" } %>
+</div>
+
+<div class="grid2">
+  <dl class="details">
+    <dt>Correo</dt><dd><%= @employee.email %></dd>
+    <dt>Cédula</dt><dd><%= @employee.document_id.presence || "—" %></dd>
+    <dt>Sede</dt><dd><%= @employee.site.name %></dd>
+    <dt>Activo</dt><dd><%= yes_no(@employee.active) %></dd>
+    <dt>Rostro</dt><dd><%= face_status_tag(@employee.face_status) %></dd>
+    <dt>Consentimiento</dt>
+    <dd><%= @employee.consent_at ? "#{local_time(@employee.consent_at)} (v#{@employee.consent_version})" : "No aceptado" %></dd>
+    <dt>Dispositivo</dt>
+    <dd>
+      <% if @device %>
+        <%= [@device.platform, @device.model].compact.join(" · ").presence || "Desconocido" %><br>
+        <span class="muted"><%= @device.device_uuid %> · vinculado <%= local_time(@device.bound_at) %></span>
+      <% else %>
+        <span class="muted">Ninguno (se vinculará en el próximo inicio de sesión)</span>
+      <% end %>
+    </dd>
+  </dl>
+
+  <%= form_with url: reset_password_admin_employee_path(@employee), method: :post, class: "stack" do %>
+    <div>
+      <label for="password">Nueva contraseña</label>
+      <%= password_field_tag :password, nil, id: "password", autocomplete: "new-password", minlength: 8 %>
+    </div>
+    <div><button type="submit">Restablecer contraseña</button></div>
+    <p class="muted" style="margin:0">Cierra las sesiones abiertas en la app.</p>
+  <% end %>
+</div>
+
+<h2>Plantillas faciales</h2>
+<% if @templates.any? %>
+  <div class="photos">
+    <% @templates.each do |template| %>
+      <figure>
+        <% if template.photo.attached? %><%= image_tag admin_face_template_photo_path(template), alt: template.pose %><% end %>
+        <figcaption><%= template.pose %> · <%= template.status %> · det <%= score(template.det_score) %></figcaption>
+      </figure>
+    <% end %>
+  </div>
+<% else %>
+  <div class="empty">Sin plantillas.</div>
+<% end %>
+
+<h2>Últimas marcaciones</h2>
+<% if @records.any? %>
+  <table>
+    <tr><th>Estado</th><th>Tipo</th><th>Capturada</th><th>Motivo</th><th></th></tr>
+    <% @records.each do |record| %>
+      <tr>
+        <td><%= status_tag(record.status) %></td>
+        <td><%= kind_label(record.kind) %></td>
+        <td><%= local_time(record.captured_at, record.time_zone) %></td>
+        <td><%= reason_label(record.rejection_reason) %></td>
+        <td><%= link_to "Ver", admin_attendance_record_path(record) %></td>
+      </tr>
+    <% end %>
+  </table>
+<% else %>
+  <div class="empty">Sin marcaciones.</div>
+<% end %>

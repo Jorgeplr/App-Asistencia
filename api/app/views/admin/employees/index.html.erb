@@ -1,0 +1,34 @@
+<h1>Empleados</h1>
+
+<%= form_with url: admin_employees_path, method: :get, class: "filters" do %>
+  <div style="flex:1">
+    <label for="q">Buscar</label>
+    <%= text_field_tag :q, params[:q], id: "q", placeholder: "Código, nombre, correo o cédula" %>
+  </div>
+  <div>
+    <label for="site_id">Sede</label>
+    <%= select_tag :site_id, options_from_collection_for_select(Site.order(:name), :id, :name, params[:site_id]), include_blank: "Todas", id: "site_id" %>
+  </div>
+  <div><button type="submit">Filtrar</button></div>
+  <div><%= link_to "Nuevo empleado", new_admin_employee_path, class: "btn ok" %></div>
+<% end %>
+
+<% if @employees.any? %>
+  <table>
+    <tr><th>Código</th><th>Nombre</th><th>Correo</th><th>Sede</th><th>Rostro</th><th>Activo</th><th></th></tr>
+    <% @employees.each do |employee| %>
+      <tr>
+        <td><%= employee.code %></td>
+        <td><%= link_to employee.full_name, admin_employee_path(employee) %></td>
+        <td><%= employee.email %></td>
+        <td><%= employee.site.name %></td>
+        <td><%= face_status_tag(employee.face_status) %></td>
+        <td><%= yes_no(employee.active) %></td>
+        <td><%= link_to "Editar", edit_admin_employee_path(employee) %></td>
+      </tr>
+    <% end %>
+  </table>
+  <%== pagy_nav(@pagy) if @pagy.pages > 1 %>
+<% else %>
+  <div class="empty">Sin empleados.</div>
+<% end %>

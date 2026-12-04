@@ -1,0 +1,20 @@
+<%= form_with model: [:admin, site], class: "stack" do |f| %>
+  <% if site.errors.any? %>
+    <div class="errors"><%= site.errors.full_messages.to_sentence %></div>
+  <% end %>
+
+  <div><%= f.label :name, "Nombre" %><%= f.text_field :name %></div>
+  <div><%= f.label :latitude, "Latitud" %><%= f.text_field :latitude, placeholder: "-2.170998" %></div>
+  <div><%= f.label :longitude, "Longitud" %><%= f.text_field :longitude, placeholder: "-79.922359" %></div>
+  <div><%= f.label :radius_m, "Radio de la geocerca (metros)" %><%= f.number_field :radius_m, min: 1, max: 10000 %></div>
+  <div>
+    <%= f.label :timezone, "Zona horaria" %>
+    <%= f.select :timezone, ActiveSupport::TimeZone.all.map { |zone| zone.tzinfo.name }.uniq.sort %>
+  </div>
+  <p class="muted" style="margin:0">Tip: en Google Maps, clic derecho sobre el punto → copia las coordenadas.</p>
+
+  <div>
+    <%= f.submit "Guardar" %>
+    <%= link_to "Cancelar", admin_sites_path, class: "btn ghost" %>
+  </div>
+<% end %>

@@ -1,0 +1,122 @@
+// Textos en español asociados a códigos del contrato.
+
+import { ApiError } from '@/api/client';
+import type { AttendanceKind, AttendanceStatus, RejectionReason } from '@/api/types';
+
+export const KIND_LABEL: Record<AttendanceKind, string> = {
+  check_in: 'Entrada',
+  check_out: 'Salida',
+};
+
+export const STATUS_LABEL: Record<AttendanceStatus, string> = {
+  pending: 'En revisión',
+  verified: 'Verificada',
+  rejected: 'Rechazada',
+  flagged: 'Observada',
+};
+
+/** Explicación para cada `rejection_reason` del contrato (incluye motivos de `flagged`). */
+export const REJECTION_REASON_TEXT: Record<RejectionReason, string> = {
+  mocked_location:
+    'Se detectó una ubicación simulada (GPS falso). Desactiva cualquier app de ubicación simulada e inténtalo de nuevo.',
+  liveness_failed:
+    'No se superó la prueba de vida. Sigue las instrucciones en pantalla (parpadear, girar, sonreír).',
+  outside_geofence: 'Estás fuera del área permitida de tu sede.',
+  no_face: 'No se encontró un rostro en la foto. Asegúrate de tener buena luz y mirar a la cámara.',
+  multiple_faces: 'Aparece más de un rostro en la foto. Solo debes aparecer tú.',
+  spoof_detected:
+    'La foto parece ser de una pantalla o una imagen impresa. Debes marcar con tu rostro en vivo.',
+  face_mismatch: 'Tu rostro no coincide con el registrado. Si crees que es un error, contacta a RRHH.',
+  clock_drift:
+    'La hora de tu teléfono difiere de la del servidor. Activa la hora automática en tu celular. RRHH revisará la marcación.',
+  offline_too_old:
+    'La marcación se envió mucho tiempo después de realizarse (sin conexión). RRHH la revisará.',
+  accuracy_low: 'La precisión del GPS era baja. RRHH revisará la marcación.',
+};
+
+export function rejectionText(reason: string | null | undefined): string | null {
+  if (!reason) return null;
+  return (
+    (REJECTION_REASON_TEXT as Record<string, string | undefined>)[reason] ??
+    `Motivo: ${reason}`
+  );
+}
+
+/** Mensajes para códigos de error comunes de la API. */
+export const ERROR_CODE_TEXT: Record<string, string> = {
+  invalid_credentials: 'Usuario o contraseña incorrectos.',
+  device_mismatch: 'Este usuario está vinculado a otro celular. Pide a RRHH que lo restablezca.',
+  employee_inactive: 'Tu usuario está inactivo. Comunícate con RRHH.',
+  rate_limited: 'Demasiados intentos. Espera un momento y vuelve a intentar.',
+  unauthorized: 'Tu sesión no es válida. Inicia sesión de nuevo.',
+  token_expired: 'Tu sesión expiró. Inicia sesión de nuevo.',
+  invalid_refresh_token: 'Tu sesión expiró. Inicia sesión de nuevo.',
+  face_not_enrolled: 'Tu rostro aún no está aprobado por RRHH.',
+  already_enrolled: 'Tu rostro ya está aprobado. Si necesitas registrarlo otra vez, pide a RRHH que lo restablezca.',
+  enrollment_failed: 'Alguna de las fotos no sirvió. Revisa las indicaciones y repítela.',
+  consent_required: 'Primero debes aceptar el consentimiento de datos biométricos.',
+  face_service_unavailable: 'El servicio de reconocimiento no está disponible. Inténtalo en unos minutos.',
+  network_error: 'No se pudo conectar con el servidor. Revisa tu conexión.',
+  timeout: 'El servidor tardó demasiado en responder.',
+  photo_missing: 'La foto de la marcación ya no existe en el teléfono.',
+};
+
+/** Motivos por pose devueltos en `details` de `422 enrollment_failed`. */
+export const POSE_ISSUE_TEXT: Record<string, string> = {
+  no_face: 'No se detectó un rostro.',
+  multiple_faces: 'Aparece más de un rostro.',
+  blurry: 'La foto salió borrosa.',
+  too_dark: 'La foto está muy oscura.',
+  too_bright: 'La foto tiene demasiada luz.',
+  face_too_small: 'El rostro está muy lejos; acércate.',
+  unsupported_image: 'Formato de imagen no válido.',
+  image_too_large: 'La imagen es demasiado grande.',
+  spoof_detected: 'Parece una foto de una foto o de una pantalla. Usa tu rostro real.',
+};
+
+export function errorMessage(e: unknown): string {
+  if (e instanceof ApiError) {
+    return ERROR_CODE_TEXT[e.code] ?? e.message;
+  }
+  if (e instanceof Error && e.message) return e.message;
+  return 'Ocurrió un error inesperado.';
+}
+
+/** Formatea el mensaje guardado en `last_error` (`codigo: mensaje`). */
+export function storedErrorText(lastError: string | null): string | null {
+  if (!lastError) return null;
+  const code = lastError.split(':')[0]?.trim() ?? '';
+  return ERROR_CODE_TEXT[code] ?? lastError;
+}
+
+export function formatDateTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+export function formatTime(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/** ISO-8601 con zona local, p. ej. `2026-12-04T08:01:12-05:00` (formato del contrato). */
+export function isoWithOffset(date: Date): string {
+  const pad = (n: number) => String(Math.floor(Math.abs(n))).padStart(2, '0');
+  const offsetMin = -date.getTimezoneOffset();
+  const sign = offsetMin >= 0 ? '+' : '-';
+  return (
+    `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}` +
+    `T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}` +
+    `${sign}${pad(offsetMin / 60)}:${pad(offsetMin % 60)}`
+  );
+}
+
+/** `YYYY-MM-DD` en hora local. */
+export function ymd(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}

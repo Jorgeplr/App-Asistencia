@@ -1,0 +1,51 @@
+<h1>Panel · <%= l(Time.zone.today, format: :long) %></h1>
+
+<div class="cards">
+  <% @status_counts.each do |status, count| %>
+    <div class="card">
+      <div class="value"><%= count %></div>
+      <div class="label">Marcaciones hoy · <%= AdminHelper::STATUS_LABELS[status] %></div>
+    </div>
+  <% end %>
+  <div class="card">
+    <div class="value"><%= link_to @pending_enrollments, admin_enrollments_path %></div>
+    <div class="label">Enrolamientos pendientes</div>
+  </div>
+</div>
+
+<h2>Entradas de hoy por sede</h2>
+<% if @sites.any? %>
+  <table>
+    <tr><th>Sede</th><th>Empleados con entrada</th><th>Empleados activos</th><th></th></tr>
+    <% @sites.each do |row| %>
+      <tr>
+        <td><%= row[:site].name %></td>
+        <td><%= row[:checked_in] %></td>
+        <td><%= row[:staff] %></td>
+        <td><%= link_to "Ver marcaciones", admin_attendance_records_path(site_id: row[:site].id, from: Time.zone.today.iso8601, to: Time.zone.today.iso8601) %></td>
+      </tr>
+    <% end %>
+  </table>
+<% else %>
+  <div class="empty">No hay sedes. <%= link_to "Crear una", new_admin_site_path %>.</div>
+<% end %>
+
+<h2>Por revisar (observadas o rechazadas)</h2>
+<% if @awaiting_review.any? %>
+  <table>
+    <tr><th>Estado</th><th>Empleado</th><th>Sede</th><th>Tipo</th><th>Motivo</th><th>Capturada</th><th></th></tr>
+    <% @awaiting_review.each do |record| %>
+      <tr>
+        <td><%= status_tag(record.status) %></td>
+        <td><%= record.employee.full_name %> <span class="muted"><%= record.employee.code %></span></td>
+        <td><%= record.site.name %></td>
+        <td><%= kind_label(record.kind) %></td>
+        <td><%= reason_label(record.rejection_reason) %></td>
+        <td><%= local_time(record.captured_at, record.time_zone) %></td>
+        <td><%= link_to "Revisar", admin_attendance_record_path(record) %></td>
+      </tr>
+    <% end %>
+  </table>
+<% else %>
+  <div class="empty">Nada por revisar. 🎉</div>
+<% end %>
