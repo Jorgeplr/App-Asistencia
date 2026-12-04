@@ -10,6 +10,7 @@ class AttendanceRecordPresenter
       id: @record.id,
       client_uuid: @record.client_uuid,
       kind: @record.kind,
+      verification_method: @record.verification_method,
       status: @record.status,
       rejection_reason: @record.rejection_reason,
       captured_at: @record.captured_at&.in_time_zone(tz)&.iso8601,

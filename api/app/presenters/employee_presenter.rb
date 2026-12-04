@@ -14,6 +14,7 @@ class EmployeePresenter
       first_name: @employee.first_name,
       last_name: @employee.last_name,
       email: @employee.email,
+      attendance_method: AttendanceMethod.current,
       face_status: @employee.face_status,
       consent_at: @employee.consent_at&.in_time_zone(tz)&.iso8601,
       site: {

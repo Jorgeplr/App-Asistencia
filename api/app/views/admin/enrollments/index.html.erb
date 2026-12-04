@@ -1,19 +1,37 @@
-<h1>Enrolamientos pendientes</h1>
+<h1>Aprobaciones de rostro</h1>
+<p class="muted" style="margin:-12px 0 24px">
+  Empleados que enviaron sus fotos desde la app. Hasta que apruebes su rostro no pueden marcar asistencia.
+</p>
 
 <% if @employees.any? %>
-  <table>
-    <tr><th>Código</th><th>Empleado</th><th>Sede</th><th>Enviado</th><th></th></tr>
+  <div class="queue">
     <% @employees.each do |employee| %>
-      <tr>
-        <td><%= employee.code %></td>
-        <td><%= employee.full_name %></td>
-        <td><%= employee.site.name %></td>
-        <td><%= local_time(employee.updated_at) %></td>
-        <td><%= link_to "Revisar fotos", admin_enrollment_path(employee) %></td>
-      </tr>
+      <% templates = employee.face_templates.select(&:pending?).sort_by(&:pose) %>
+      <article class="queue-item" aria-labelledby="emp-<%= employee.id %>">
+        <div class="who">
+          <strong id="emp-<%= employee.id %>"><%= employee.full_name %></strong>
+          <span class="muted"><%= employee.code %> · <%= employee.site.name %> · enviado <%= local_time(templates.map(&:created_at).max || employee.updated_at) %></span>
+          <div class="thumbs">
+            <% templates.each do |t| %>
+              <% if t.photo.attached? %>
+                <%= image_tag admin_face_template_photo_path(t), alt: pose_label(t.pose), loading: "lazy", title: pose_label(t.pose) %>
+              <% end %>
+            <% end %>
+          </div>
+        </div>
+        <div class="actions" style="margin:0">
+          <%= link_to admin_enrollment_path(employee), class: "btn ghost" do %><span>Revisar en grande</span><%= icon("arrow-right", size: 16) %><% end %>
+          <%= button_to approve_admin_enrollment_path(employee), method: :post, class: "btn ok", form: { class: "inline" } do %>
+            <%= icon("check", size: 16) %><span>Aprobar</span>
+          <% end %>
+        </div>
+      </article>
     <% end %>
-  </table>
+  </div>
   <%== pagy_nav(@pagy) if @pagy.pages > 1 %>
 <% else %>
-  <div class="empty">No hay enrolamientos pendientes.</div>
+  <div class="empty">
+    <strong style="display:block;color:var(--text);font-family:var(--font-heading)">Todo al día</strong>
+    No hay rostros esperando aprobación.
+  </div>
 <% end %>

@@ -4,11 +4,17 @@ module AdminHelper
   STATUS_LABELS = AttendanceExport::STATUS_LABELS
   KIND_LABELS = AttendanceExport::KIND_LABELS
   FACE_STATUS_LABELS = {
-    "none" => "Sin enrolar", "pending" => "Pendiente", "approved" => "Aprobado", "rejected" => "Rechazado"
+    "none" => "Sin registrar", "pending" => "Por aprobar", "approved" => "Aprobado", "rejected" => "Rechazado"
+  }.freeze
+  TEMPLATE_STATUS_LABELS = { "pending" => "Por aprobar", "approved" => "Aprobada", "rejected" => "Rechazada" }.freeze
+  POSE_LABELS = { "front" => "Frente", "left" => "Perfil izquierdo", "right" => "Perfil derecho" }.freeze
+  QUALITY_ISSUE_LABELS = {
+    "blurry" => "Borrosa", "too_dark" => "Muy oscura", "too_bright" => "Demasiada luz", "face_too_small" => "Rostro lejano"
   }.freeze
   REASON_LABELS = {
     "mocked_location" => "Ubicación simulada",
     "liveness_failed" => "Prueba de vida fallida",
+    "biometric_failed" => "Huella no verificada",
     "outside_geofence" => "Fuera de la geocerca",
     "no_face" => "Sin rostro",
     "multiple_faces" => "Varios rostros",
@@ -21,12 +27,81 @@ module AdminHelper
     "accuracy_low" => "GPS poco preciso"
   }.freeze
 
+  VERIFICATION_LABELS = AttendanceExport::VERIFICATION_LABELS
+  BIOMETRIC_TYPE_LABELS = {
+    "fingerprint" => "Huella dactilar", "face" => "Desbloqueo facial del celular", "iris" => "Iris"
+  }.freeze
+
+  # true si el servidor marca con reconocimiento facial (ATTENDANCE_METHOD=face).
+  def face_mode?
+    AttendanceMethod.face?
+  end
+
+  def brand_icon_name
+    face_mode? ? "scan-face" : "fingerprint"
+  end
+
+  # Celda "Verificación" del listado: método + resultado clave.
+  def verification_summary(record)
+    if record.fingerprint_verification?
+      label = record.biometric_passed? ? "Huella confirmada" : "Huella no confirmada"
+      safe_join([icon("fingerprint", size: 16), tag.span(label)], " ")
+    else
+      safe_join([icon("scan-face", size: 16), tag.span("Rostro #{score(record.match_score)}")], " ")
+    end
+  end
+
   def status_tag(status)
     tag.span(STATUS_LABELS.fetch(status.to_s, status.to_s), class: "tag #{status}")
   end
 
   def face_status_tag(status)
     tag.span(FACE_STATUS_LABELS.fetch(status.to_s, status.to_s), class: "tag face-#{status}")
+  end
+
+  def template_status_tag(status)
+    css = { "pending" => "face-pending", "approved" => "face-approved", "rejected" => "face-rejected" }[status.to_s]
+    tag.span(TEMPLATE_STATUS_LABELS.fetch(status.to_s, status.to_s), class: "tag #{css}")
+  end
+
+  def pose_label(pose)
+    POSE_LABELS.fetch(pose.to_s, pose.to_s)
+  end
+
+  def quality_issues(template)
+    Array(template.quality&.dig("issues")).map { |i| QUALITY_ISSUE_LABELS.fetch(i, i) }
+  end
+
+  # 0.916 -> "92 %"
+  def percent(value)
+    value.nil? ? "—" : "#{(value.to_f * 100).round} %"
+  end
+
+  # Riesgo de suplantación según el umbral configurado (FACE_SPOOF_THRESHOLD).
+  def spoof_risk(value)
+    return "Sin evaluar" if value.nil?
+
+    threshold = ENV.fetch("FACE_SPOOF_THRESHOLD", "0.5").to_f
+    if value >= threshold then "Alto"
+    elsif value >= threshold / 2 then "Medio"
+    else "Bajo"
+    end
+  end
+
+  def pending_enrollments_count
+    @pending_enrollments_count ||= Employee.face_pending.count
+  end
+
+  # Enlace de navegación con icono, estado activo (aria-current) y contador opcional.
+  def nav_link(label, path, icon_name, controllers:, badge: nil)
+    active = Array(controllers).include?(controller_name)
+    link_to path, class: ["nav-link", ("active" if active)].compact.join(" "), "aria-current": (active ? "page" : nil) do
+      safe_join([
+        icon(icon_name, size: 18),
+        tag.span(label),
+        (tag.span(badge, class: "nav-badge", "aria-label": "#{badge} por revisar") if badge.to_i.positive?)
+      ].compact)
+    end
   end
 
   def kind_label(kind)

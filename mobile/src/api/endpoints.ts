@@ -3,8 +3,9 @@ import { Platform } from 'react-native';
 
 import { getDeviceId } from '@/device/deviceId';
 
-import { appendFile, jpegPart, type ApiClient } from './client';
+import { type ApiClient } from './client';
 import { api } from './http';
+import { appendPhoto } from './photoPart';
 import type {
   AttendanceListResponse,
   AttendancePayload,
@@ -17,7 +18,8 @@ import type {
 /** Construye el multipart de `POST /api/v1/attendance` (contrato §2). */
 export function buildAttendanceForm(payload: AttendancePayload, offline: boolean): FormData {
   const form = new FormData();
-  appendFile(form, 'photo', jpegPart(payload.photo_uri, `${payload.client_uuid}.jpg`));
+  if (payload.photo_uri) appendPhoto(form, 'photo', payload.photo_uri);
+  form.append('verification_method', payload.method);
   form.append('kind', payload.kind);
   form.append('client_uuid', payload.client_uuid);
   form.append('captured_at', payload.captured_at);
@@ -25,7 +27,8 @@ export function buildAttendanceForm(payload: AttendancePayload, offline: boolean
   form.append('longitude', String(payload.longitude));
   form.append('accuracy_m', String(payload.accuracy_m));
   form.append('mocked_location', payload.mocked_location ? 'true' : 'false');
-  form.append('liveness', JSON.stringify(payload.liveness));
+  if (payload.liveness) form.append('liveness', JSON.stringify(payload.liveness));
+  if (payload.biometric) form.append('biometric', JSON.stringify(payload.biometric));
   form.append('offline', offline ? 'true' : 'false');
   return form;
 }
@@ -68,6 +71,17 @@ export function me(): Promise<Employee> {
   return api.request<Employee>('/api/v1/me');
 }
 
+/**
+ * `PATCH /api/v1/me/password`: cambia la contraseña. El servidor revoca las demás sesiones
+ * y devuelve tokens nuevos para este celular.
+ */
+export function changePassword(currentPassword: string, password: string): Promise<AuthResponse> {
+  return api.request<AuthResponse>('/api/v1/me/password', {
+    method: 'PATCH',
+    json: { current_password: currentPassword, password },
+  });
+}
+
 export function consent(version: string): Promise<Employee> {
   return api.request<Employee>('/api/v1/consent', {
     method: 'POST',
@@ -81,7 +95,7 @@ export function enroll(photos: Record<EnrollmentPose, string>): Promise<Employee
     form: () => {
       const form = new FormData();
       (Object.keys(photos) as EnrollmentPose[]).forEach((pose) => {
-        appendFile(form, pose, jpegPart(photos[pose], `${pose}.jpg`));
+        appendPhoto(form, pose, photos[pose]);
       });
       return form;
     },

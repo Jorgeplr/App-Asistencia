@@ -8,6 +8,9 @@ export default function AppLayout() {
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="password" options={{ animation: 'slide_from_right' }} />
+      <Stack.Screen name="biometrics" options={{ animation: 'slide_from_right' }} />
+      <Stack.Screen name="help" options={{ animation: 'slide_from_right' }} />
       <Stack.Screen
         name="mark"
         options={{ presentation: 'fullScreenModal', gestureEnabled: false, animation: 'slide_from_bottom' }}

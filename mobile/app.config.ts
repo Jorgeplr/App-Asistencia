@@ -33,7 +33,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   android: {
     package: 'com.asistencia.app',
     adaptiveIcon: {
-      backgroundColor: '#E6F4FE',
+      backgroundColor: '#F3F6F9', // colors.background
       foregroundImage: './assets/images/android-icon-foreground.png',
       backgroundImage: './assets/images/android-icon-background.png',
       monochromeImage: './assets/images/android-icon-monochrome.png',
@@ -48,7 +48,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     [
       'expo-splash-screen',
       {
-        backgroundColor: '#1F4E79',
+        backgroundColor: '#0369A1', // colors.primary (el icono del splash es blanco)
         image: './assets/images/splash-icon.png',
         imageWidth: 76,
       },
@@ -64,6 +64,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       },
     ],
     'expo-secure-store',
+    [
+      'expo-local-authentication',
+      { faceIDPermission: 'Usamos Face ID para confirmar tu identidad al marcar asistencia.' },
+    ],
     'expo-sqlite',
     [
       'expo-build-properties',

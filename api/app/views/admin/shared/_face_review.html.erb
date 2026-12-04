@@ -1,0 +1,22 @@
+<%# Aviso para aprobar/rechazar el rostro de un empleado. locals: employee, from ("employee" | "enrollment") %>
+<% submitted_at = employee.face_templates.pending.maximum(:created_at) %>
+<section class="review" aria-labelledby="review-title-<%= employee.id %>">
+  <span class="review-icon"><%= icon("hourglass", size: 22) %></span>
+  <div>
+    <h3 id="review-title-<%= employee.id %>">Rostro enviado: falta tu aprobación</h3>
+    <p>
+      <%= employee.first_name %> envió sus 3 fotos<%= " el #{local_time(submitted_at)}" if submitted_at %>.
+      Revisa que sea la misma persona y que se vea bien. Hasta que lo apruebes no podrá marcar asistencia.
+    </p>
+  </div>
+  <div class="review-actions">
+    <%= button_to approve_admin_enrollment_path(employee, from: from), method: :post, class: "btn ok lg",
+                  form: { class: "inline" } do %>
+      <%= icon("check", size: 18) %><span>Aprobar rostro</span>
+    <% end %>
+    <%= button_to reject_admin_enrollment_path(employee, from: from), method: :post, class: "btn danger lg",
+                  form: { class: "inline", onsubmit: "return confirm('¿Rechazar estas fotos? #{j employee.first_name} tendrá que tomarlas de nuevo en la app.')" } do %>
+      <%= icon("x", size: 18) %><span>Rechazar</span>
+    <% end %>
+  </div>
+</section>

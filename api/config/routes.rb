@@ -8,6 +8,7 @@ Rails.application.routes.draw do
       delete "auth/logout", to: "auth#logout"
 
       get "me", to: "me#show"
+      patch "me/password", to: "me#update_password"
       post "consent", to: "consents#create"
       post "face/enrollment", to: "face_enrollments#create"
 

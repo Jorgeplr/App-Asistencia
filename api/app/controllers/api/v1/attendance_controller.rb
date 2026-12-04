@@ -27,15 +27,16 @@ module Api
         existing = client_uuid.present? && current_employee.attendance_records.find_by(client_uuid: client_uuid)
         return render(json: AttendanceRecordPresenter.new(existing), status: :ok) if existing
 
-        unless current_employee.face_approved?
+        method = AttendanceMethod.current
+        if method == "face" && !current_employee.face_approved?
           return render_error(:conflict, "face_not_enrolled", "Tu rostro aún no está registrado o aprobado por RRHH.")
         end
 
         captured_at = parse_time(params[:captured_at])
-        details = validation_details(client_uuid, captured_at)
+        details = validation_details(client_uuid, captured_at, method)
         return render_validation_failed(details) if details.any?
 
-        record = build_record(client_uuid, captured_at)
+        record = build_record(client_uuid, captured_at, method)
         begin
           record.save!
         rescue ActiveRecord::RecordNotUnique
@@ -48,9 +49,13 @@ module Api
 
       private
 
-      def validation_details(client_uuid, captured_at)
+      def validation_details(client_uuid, captured_at, method)
         details = {}
-        details[:photo] = "missing" unless uploaded_file?(params[:photo])
+        if method == "face"
+          details[:photo] = "missing" unless uploaded_file?(params[:photo])
+        elsif parse_json_hash(params[:biometric]).empty?
+          details[:biometric] = "missing"
+        end
         details[:kind] = "invalid" unless AttendanceRecord::KINDS.include?(params[:kind].to_s)
         details[:client_uuid] = "missing" if client_uuid.blank?
         details[:client_uuid] = "invalid" if client_uuid.length > 64
@@ -58,8 +63,9 @@ module Api
         details
       end
 
-      def build_record(client_uuid, captured_at)
+      def build_record(client_uuid, captured_at, method)
         record = current_employee.attendance_records.new(
+          verification_method: method,
           site: current_employee.site,
           device: current_device,
           kind: params[:kind].to_s,
@@ -70,16 +76,20 @@ module Api
           longitude: parse_float(params[:longitude]),
           accuracy_m: parse_float(params[:accuracy_m]),
           mocked_location: boolean_param(params[:mocked_location]),
-          liveness: parse_liveness(params[:liveness]),
+          liveness: method == "face" ? parse_json_hash(params[:liveness]) : {},
+          biometric: method == "fingerprint" ? parse_biometric(params[:biometric]) : {},
           offline: boolean_param(params[:offline]),
           status: "pending"
         )
-        record.photo.attach(params[:photo])
+        record.photo.attach(params[:photo]) if method == "face"
         record
       end
 
       def verify(record)
-        if record.offline?
+        if record.fingerprint_verification?
+          # Sin dependencias externas: se verifica al instante aunque venga de la cola offline.
+          AttendanceVerifier.new(record).call
+        elsif record.offline?
           VerifyAttendanceJob.perform_later(record.id)
         else
           begin
@@ -115,7 +125,17 @@ module Api
         nil
       end
 
-      def parse_liveness(value)
+      # Solo se guardan los campos conocidos; `passed` debe ser un booleano real.
+      def parse_biometric(value)
+        data = parse_json_hash(value)
+        {
+          "passed" => data["passed"] == true,
+          "type" => (data["type"].to_s if AttendanceRecord::BIOMETRIC_TYPES.include?(data["type"].to_s)),
+          "security_level" => (data["security_level"].to_s if %w[strong weak].include?(data["security_level"].to_s))
+        }.compact
+      end
+
+      def parse_json_hash(value)
         data =
           case value
           when ActionController::Parameters then value.to_unsafe_h

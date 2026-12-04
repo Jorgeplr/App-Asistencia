@@ -3,10 +3,11 @@ module AttendanceExport
   HEADERS = [
     "ID", "Código", "Empleado", "Sede", "Tipo", "Estado", "Motivo",
     "Capturada", "Recibida", "Latitud", "Longitud", "Precisión (m)", "Distancia (m)",
-    "Dentro de geocerca", "Similitud", "Spoof", "Offline", "Ubicación simulada",
+    "Dentro de geocerca", "Verificación", "Huella confirmada", "Similitud", "Spoof", "Offline", "Ubicación simulada",
     "Revisado por", "Revisado el"
   ].freeze
 
+  VERIFICATION_LABELS = { "fingerprint" => "Huella", "face" => "Rostro" }.freeze
   KIND_LABELS = { "check_in" => "Entrada", "check_out" => "Salida" }.freeze
   STATUS_LABELS = {
     "pending" => "Pendiente", "verified" => "Verificada", "rejected" => "Rechazada", "flagged" => "Observada"
@@ -31,6 +32,8 @@ module AttendanceExport
       record.accuracy_m&.round(1),
       record.distance_m&.round(1),
       yes_no(record.within_geofence),
+      VERIFICATION_LABELS.fetch(record.verification_method, record.verification_method),
+      (yes_no(record.biometric_passed?) if record.fingerprint_verification?),
       record.match_score&.round(3),
       record.spoof_score&.round(3),
       yes_no(record.offline),

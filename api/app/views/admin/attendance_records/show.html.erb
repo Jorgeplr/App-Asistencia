@@ -10,7 +10,17 @@
 
 <div class="grid2">
   <div>
-    <% if @record.photo.attached? %>
+    <% if @record.fingerprint_verification? %>
+      <div class="card biometric">
+        <span class="biometric-icon <%= @record.biometric_passed? ? "ok" : "bad" %>"><%= icon("fingerprint", size: 40) %></span>
+        <h3><%= @record.biometric_passed? ? "Huella confirmada en el celular" : "Huella no confirmada" %></h3>
+        <p class="muted">
+          <%= AdminHelper::BIOMETRIC_TYPE_LABELS.fetch(@record.biometric["type"].to_s, "Biometría del celular") %>
+          <% if @record.biometric["security_level"] == "strong" %> · seguridad alta<% end %>
+        </p>
+        <p class="muted small">La huella se valida en el celular vinculado; no se envía ni se guarda en el servidor.</p>
+      </div>
+    <% elsif @record.photo.attached? %>
       <%= image_tag admin_attendance_record_photo_path(@record), class: "photo", alt: "Foto de la marcación" %>
     <% else %>
       <div class="empty">Sin foto.</div>
@@ -34,15 +44,20 @@
     <dt>Precisión GPS</dt><dd><%= @record.accuracy_m ? "#{@record.accuracy_m.round(1)} m" : "—" %></dd>
     <dt>Distancia a la sede</dt><dd><%= @record.distance_m ? "#{@record.distance_m.round(1)} m" : "—" %> · dentro: <%= yes_no(@record.within_geofence) %></dd>
     <dt>Ubicación simulada</dt><dd><%= yes_no(@record.mocked_location) %></dd>
-    <dt>Similitud facial</dt><dd><%= score(@record.match_score) %> <span class="muted">(umbral <%= FaceMatcher.threshold %>)</span></dd>
-    <dt>Spoof</dt><dd><%= score(@record.spoof_score) %> <span class="muted">(umbral <%= AttendanceVerifier.spoof_threshold %>)</span></dd>
+    <dt>Verificación</dt><dd><%= AdminHelper::VERIFICATION_LABELS.fetch(@record.verification_method, @record.verification_method) %></dd>
+    <% if @record.face_verification? %>
+      <dt>Similitud facial</dt><dd><%= score(@record.match_score) %> <span class="muted">(umbral <%= FaceMatcher.threshold %>)</span></dd>
+      <dt>Spoof</dt><dd><%= score(@record.spoof_score) %> <span class="muted">(umbral <%= AttendanceVerifier.spoof_threshold %>)</span></dd>
+    <% end %>
     <dt>Dispositivo</dt><dd><%= @record.device ? [@record.device.platform, @record.device.model, @record.device.device_uuid].compact.join(" · ") : "—" %></dd>
     <dt>Revisión</dt>
     <dd><%= @record.reviewed_by ? "#{@record.reviewed_by.email} · #{local_time(@record.reviewed_at, tz)}" : "—" %></dd>
   </dl>
 </div>
 
-<h2>Prueba de vida</h2>
-<pre><%= JSON.pretty_generate(@record.liveness || {}) %></pre>
+<% if @record.face_verification? %>
+  <h2>Prueba de vida</h2>
+  <pre><%= JSON.pretty_generate(@record.liveness || {}) %></pre>
+<% end %>
 
 <p><%= link_to "← Volver", admin_attendance_records_path %></p>

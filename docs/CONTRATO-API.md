@@ -40,6 +40,10 @@ Comparación: Rails calcula similitud coseno (los vectores vienen normalizados �
 
 Autenticación: `Authorization: Bearer <access_token>` (JWT HS256, 15 min, claims `sub` = employee_id, `did` = device_id, `exp`). Además header `X-Device-Id: <device_uuid>` en todas las rutas autenticadas; si no coincide con el dispositivo del token → `403 device_mismatch`.
 
+**Método de marcación** (`ATTENDANCE_METHOD` en el servidor, lo informa `Employee.attendance_method`):
+- `fingerprint` (por defecto): el empleado confirma con la huella/biometría fuerte de su celular vinculado (`expo-local-authentication`, sin alternativa de PIN). La huella nunca sale del teléfono: el servidor solo recibe `biometric.passed`. No hay consentimiento facial, enrolamiento ni face-service.
+- `face`: reconocimiento facial en servidor (face-service), con consentimiento, enrolamiento y aprobación de RRHH.
+
 Errores comunes: `401 unauthorized` · `401 token_expired` · `403 device_mismatch` · `403 employee_inactive` · `422 validation_failed` (con `details`) · `429 rate_limited`.
 
 ### `POST /api/v1/auth/login`
@@ -63,6 +67,7 @@ Errores comunes: `401 unauthorized` · `401 token_expired` · `403 device_mismat
 ```json
 {
   "id": 1, "code": "EMP001", "first_name": "Ana", "last_name": "Pérez", "email": "ana@empresa.com",
+  "attendance_method": "fingerprint|face",
   "face_status": "none|pending|approved|rejected",
   "consent_at": "2026-12-04T08:00:00-05:00",
   "site": { "id": 1, "name": "Matriz", "latitude": -2.170998, "longitude": -79.922359, "radius_m": 150, "timezone": "America/Guayaquil" },
@@ -70,6 +75,11 @@ Errores comunes: `401 unauthorized` · `401 token_expired` · `403 device_mismat
   "next_kind": "check_in|check_out"
 }
 ```
+
+### `PATCH /api/v1/me/password`
+`{ "current_password": "...", "password": "..." }` → 200 mismo formato que login (tokens nuevos para este dispositivo). Revoca **todos** los refresh tokens anteriores del empleado (cierra otras sesiones).
+- Contraseña actual incorrecta → `422 invalid_current_password`.
+- `422 validation_failed` con `details.password`: `too_short` (< 8 caracteres) o `same_as_current`.
 
 ### `POST /api/v1/consent`
 `{ "accepted": true, "version": "2026-12" }` → 200 `Employee`.
@@ -81,24 +91,27 @@ Si `face_status == approved` → `409 already_enrolled` (RRHH debe resetear).
 ### `POST /api/v1/attendance` (multipart)
 | campo | tipo | notas |
 |---|---|---|
-| `photo` | JPEG | obligatorio |
+| `verification_method` | `fingerprint`/`face` | informativo: el servidor usa su `ATTENDANCE_METHOD` |
+| `photo` | JPEG | obligatorio solo con `face` (con huella se ignora) |
 | `kind` | `check_in`/`check_out` | |
 | `client_uuid` | uuid-v4 | idempotencia |
 | `captured_at` | ISO-8601 | hora del dispositivo |
 | `latitude`, `longitude`, `accuracy_m` | número | |
 | `mocked_location` | `true`/`false` | |
-| `liveness` | JSON string | `{ "passed": true, "steps": ["blink","turn_left"], "duration_ms": 3400 }` |
+| `liveness` | JSON string | solo `face`: `{ "passed": true, "steps": ["blink","turn_left"], "duration_ms": 3400 }` |
+| `biometric` | JSON string | obligatorio con `fingerprint`: `{ "passed": true, "type": "fingerprint|face|iris", "security_level": "strong|weak" }`. `passed` debe ser booleano; se descartan otros campos |
 | `offline` | `true`/`false` | `true` si salió de la cola offline |
 
 - Si `client_uuid` ya existe para el empleado → 200 con el registro existente (no duplica).
-- Requiere `face_status == approved` → si no `409 face_not_enrolled`.
-- `offline=false`: verifica en línea → 201 con estado final. Si face-service no responde → 201 `pending` y se encola job.
-- `offline=true`: guarda `pending`, encola `VerifyAttendanceJob` → 201 `pending`.
+- Con `face`: requiere `face_status == approved` → si no `409 face_not_enrolled`.
+- Con `fingerprint`: sin `biometric` → `422 validation_failed` `{ biometric: "missing" }`. Se verifica al instante (también las offline) → 201 con estado final.
+- Con `face`, `offline=false`: verifica en línea → 201 con estado final. Si face-service no responde → 201 `pending` y se encola job.
+- Con `face`, `offline=true`: guarda `pending`, encola `VerifyAttendanceJob` → 201 `pending`.
 
 201/200 `AttendanceRecord`:
 ```json
 {
-  "id": 10, "client_uuid": "...", "kind": "check_in",
+  "id": 10, "client_uuid": "...", "kind": "check_in", "verification_method": "fingerprint|face",
   "status": "pending|verified|rejected|flagged",
   "rejection_reason": null,
   "captured_at": "...", "received_at": "...",
@@ -107,7 +120,15 @@ Si `face_status == approved` → `409 already_enrolled` (RRHH debe resetear).
 }
 ```
 
-Orden de verificación (`AttendanceVerifier`) y `rejection_reason`:
+Orden de verificación (`AttendanceVerifier`) y `rejection_reason`. Cada marcación guarda su `verification_method`, así las offline creadas antes de cambiar `ATTENDANCE_METHOD` se verifican con el suyo.
+
+Con huella (`fingerprint`, sin llamadas externas):
+1. `mocked_location == true` → `rejected` / `mocked_location`
+2. `biometric.passed != true` → `rejected` / `biometric_failed`
+3. fuera de geocerca → `rejected` / `outside_geofence`
+4. `flagged` por las mismas reglas que el punto 7 de rostro; si no → `verified`.
+
+Con rostro (`face`):
 1. `mocked_location == true` → `rejected` / `mocked_location`
 2. `liveness.passed != true` → `rejected` / `liveness_failed`
 3. fuera de geocerca (`distance_m > radius_m + min(accuracy_m, 100)`) → `rejected` / `outside_geofence`

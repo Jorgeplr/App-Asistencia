@@ -1,4 +1,10 @@
-# Verifica una marcación en el orden exacto del contrato (§2, AttendanceVerifier):
+# Verifica una marcación en el orden exacto del contrato (§2, AttendanceVerifier).
+#
+# Con huella (verification_method = "fingerprint"), sin llamadas externas:
+#   1 mocked_location · 2 biometric_failed · 3 outside_geofence
+#   4 flagged (clock_drift, offline_too_old, accuracy_low) · 5 verified
+#
+# Con rostro (verification_method = "face"):
 #   1 mocked_location · 2 liveness_failed · 3 outside_geofence · 4 no_face/multiple_faces
 #   5 spoof_detected · 6 face_mismatch · 7 flagged (clock_drift, offline_too_old, accuracy_low) · 8 verified
 #
@@ -26,7 +32,21 @@ class AttendanceVerifier
 
   def call
     apply_geofence
+    record.fingerprint_verification? ? verify_fingerprint : verify_face
+  end
 
+  private
+
+  def verify_fingerprint
+    return reject!("mocked_location") if record.mocked_location?
+    return reject!("biometric_failed") unless record.biometric_passed?
+    return reject!("outside_geofence") unless record.within_geofence
+
+    reason = flag_reason
+    finish!(reason ? "flagged" : "verified", reason)
+  end
+
+  def verify_face
     return reject!("mocked_location") if record.mocked_location?
     return reject!("liveness_failed") unless record.liveness_passed?
     return reject!("outside_geofence") unless record.within_geofence
@@ -46,8 +66,6 @@ class AttendanceVerifier
     reason = flag_reason
     finish!(reason ? "flagged" : "verified", reason)
   end
-
-  private
 
   def apply_geofence
     result = Geofence.check(

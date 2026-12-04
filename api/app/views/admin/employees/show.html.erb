@@ -1,14 +1,27 @@
 <h1><%= @employee.full_name %> <span class="muted"><%= @employee.code %></span></h1>
 
+<% if face_mode? && @employee.face_pending? %>
+  <%= render "admin/shared/face_review", employee: @employee, from: "employee" %>
+<% end %>
+
 <div class="actions">
-  <%= link_to "Editar", edit_admin_employee_path(@employee), class: "btn" %>
-  <%= link_to "Marcaciones", admin_attendance_records_path(employee_id: @employee.id), class: "btn ghost" %>
-  <%= button_to "Resetear dispositivo", reset_device_admin_employee_path(@employee), method: :post, class: "btn ghost",
-                form: { class: "inline", onsubmit: "return confirm('¿Liberar el teléfono vinculado?')" } %>
-  <%= button_to "Resetear rostro", reset_face_admin_employee_path(@employee), method: :post, class: "btn ghost",
-                form: { class: "inline", onsubmit: "return confirm('Se borrarán todas las plantillas faciales. ¿Continuar?')" } %>
-  <%= button_to "Eliminar", admin_employee_path(@employee), method: :delete, class: "btn danger",
-                form: { class: "inline", onsubmit: "return confirm('Se eliminará el empleado y todas sus marcaciones. ¿Continuar?')" } %>
+  <%= link_to edit_admin_employee_path(@employee), class: "btn ghost" do %><%= icon("pencil", size: 16) %><span>Editar</span><% end %>
+  <%= link_to admin_attendance_records_path(employee_id: @employee.id), class: "btn ghost" do %><%= icon("clock", size: 16) %><span>Marcaciones</span><% end %>
+  <span class="spacer"></span>
+  <%= button_to reset_device_admin_employee_path(@employee), method: :post, class: "btn ghost",
+                form: { class: "inline", onsubmit: "return confirm('¿Liberar el teléfono vinculado? El empleado podrá entrar desde otro celular.')" } do %>
+    <%= icon("smartphone", size: 16) %><span>Liberar celular</span>
+  <% end %>
+  <% if face_mode? %>
+    <%= button_to reset_face_admin_employee_path(@employee), method: :post, class: "btn ghost",
+                  form: { class: "inline", onsubmit: "return confirm('Se borrarán todas las fotos del rostro y deberá registrarlas de nuevo. ¿Continuar?')" } do %>
+      <%= icon("rotate-ccw", size: 16) %><span>Reiniciar rostro</span>
+    <% end %>
+  <% end %>
+  <%= button_to admin_employee_path(@employee), method: :delete, class: "btn danger",
+                form: { class: "inline", onsubmit: "return confirm('Se eliminará el empleado y todas sus marcaciones. ¿Continuar?')" } do %>
+    <%= icon("trash", size: 16) %><span>Eliminar</span>
+  <% end %>
 </div>
 
 <div class="grid2">
@@ -17,9 +30,13 @@
     <dt>Cédula</dt><dd><%= @employee.document_id.presence || "—" %></dd>
     <dt>Sede</dt><dd><%= @employee.site.name %></dd>
     <dt>Activo</dt><dd><%= yes_no(@employee.active) %></dd>
-    <dt>Rostro</dt><dd><%= face_status_tag(@employee.face_status) %></dd>
-    <dt>Consentimiento</dt>
-    <dd><%= @employee.consent_at ? "#{local_time(@employee.consent_at)} (v#{@employee.consent_version})" : "No aceptado" %></dd>
+    <% if face_mode? %>
+      <dt>Rostro</dt><dd><%= face_status_tag(@employee.face_status) %></dd>
+      <dt>Consentimiento</dt>
+      <dd><%= @employee.consent_at ? "#{local_time(@employee.consent_at)} (v#{@employee.consent_version})" : "No aceptado" %></dd>
+    <% else %>
+      <dt>Marca con</dt><dd><%= icon("fingerprint", size: 16) %> Huella del celular vinculado</dd>
+    <% end %>
     <dt>Dispositivo</dt>
     <dd>
       <% if @device %>
@@ -36,23 +53,27 @@
       <label for="password">Nueva contraseña</label>
       <%= password_field_tag :password, nil, id: "password", autocomplete: "new-password", minlength: 8 %>
     </div>
-    <div><button type="submit">Restablecer contraseña</button></div>
-    <p class="muted" style="margin:0">Cierra las sesiones abiertas en la app.</p>
+    <div><button type="submit"><%= icon("key", size: 16) %><span>Restablecer contraseña</span></button></div>
+    <p class="muted" style="margin:0">Al cambiarla se cierran las sesiones abiertas en la app.</p>
   <% end %>
 </div>
 
-<h2>Plantillas faciales</h2>
+<% if face_mode? %>
+<h2>Fotos del rostro</h2>
 <% if @templates.any? %>
   <div class="photos">
     <% @templates.each do |template| %>
-      <figure>
-        <% if template.photo.attached? %><%= image_tag admin_face_template_photo_path(template), alt: template.pose %><% end %>
-        <figcaption><%= template.pose %> · <%= template.status %> · det <%= score(template.det_score) %></figcaption>
-      </figure>
+      <%= render "admin/shared/template_card", template: template %>
     <% end %>
   </div>
 <% else %>
-  <div class="empty">Sin plantillas.</div>
+  <div class="empty">
+    <% if @employee.consent_at %>
+      Aún no registra su rostro. La app se lo pedirá al iniciar sesión.
+    <% else %>
+      Aún no acepta el consentimiento de datos biométricos en la app.
+    <% end %>
+  </div>
 <% end %>
 
 <h2>Últimas marcaciones</h2>
@@ -71,4 +92,5 @@
   </table>
 <% else %>
   <div class="empty">Sin marcaciones.</div>
+<% end %>
 <% end %>

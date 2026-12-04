@@ -1,30 +1,73 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, Text, View, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type ViewStyle } from 'react-native';
 
-import { colors, font, radius, spacing } from '@/theme';
+import { colors, elevation, radius, spacing, tones, type Tone } from '@/theme';
 
-export function Card({ children, style }: { children: ReactNode; style?: ViewStyle }) {
-  return <View style={[styles.card, style]}>{children}</View>;
+import { AppText } from './AppText';
+import { Button } from './Button';
+import { Icon, type IconName } from './Icon';
+
+interface CardProps {
+  children: ReactNode;
+  style?: ViewStyle;
+  /** Sin padding interno (listas con filas a ancho completo). */
+  flush?: boolean;
 }
 
-type Tone = 'info' | 'warning' | 'danger' | 'success';
+/** Superficie blanca estándar. */
+export function Card({ children, style, flush = false }: CardProps) {
+  return <View style={[styles.card, flush && styles.flush, style]}>{children}</View>;
+}
 
-const TONES: Record<Tone, { fg: string; bg: string }> = {
-  info: { fg: colors.info, bg: colors.infoBg },
-  warning: { fg: colors.warning, bg: colors.warningBg },
-  danger: { fg: colors.danger, bg: colors.dangerBg },
-  success: { fg: colors.success, bg: colors.successBg },
+const NOTICE_ICON: Record<Tone, IconName> = {
+  primary: 'information-circle-outline',
+  success: 'checkmark-circle-outline',
+  warning: 'warning-outline',
+  danger: 'alert-circle-outline',
+  neutral: 'information-circle-outline',
 };
 
-/** Aviso destacado (errores, advertencias). */
-export function Notice({ tone = 'info', text }: { tone?: Tone; text: string }) {
-  const t = TONES[tone];
+type NoticeTone = Tone | 'info';
+
+interface NoticeProps {
+  tone?: NoticeTone;
+  title?: string;
+  text: string;
+  icon?: IconName;
+  action?: { label: string; onPress: () => void; icon?: IconName; loading?: boolean };
+}
+
+/** Aviso con icono + texto (nunca solo color). */
+export function Notice({ tone = 'primary', title, text, icon, action }: NoticeProps) {
+  const key: Tone = tone === 'info' ? 'primary' : tone;
+  const t = tones[key];
   return (
     <View
-      style={[styles.notice, { backgroundColor: t.bg }]}
-      accessibilityRole={tone === 'danger' ? 'alert' : undefined}
+      style={[styles.notice, { backgroundColor: t.bg, borderColor: t.fg + '33' }]}
+      accessibilityRole={key === 'danger' ? 'alert' : undefined}
+      accessibilityLiveRegion={key === 'danger' ? 'assertive' : 'polite'}
     >
-      <Text style={[styles.noticeText, { color: t.fg }]}>{text}</Text>
+      <Icon name={icon ?? NOTICE_ICON[key]} size="md" color={t.fg} />
+      <View style={styles.noticeBody}>
+        {title ? (
+          <AppText variant="bodyStrong" style={{ color: t.fg }}>
+            {title}
+          </AppText>
+        ) : null}
+        <AppText variant="body" tone="default">
+          {text}
+        </AppText>
+        {action ? (
+          <Button
+            title={action.label}
+            onPress={action.onPress}
+            icon={action.icon}
+            loading={action.loading}
+            variant="ghost"
+            style={styles.noticeAction}
+          />
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -32,12 +75,21 @@ export function Notice({ tone = 'info', text }: { tone?: Tone; text: string }) {
 const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
-    borderRadius: radius.md,
+    borderRadius: radius.lg,
     padding: spacing.md,
-    gap: spacing.sm,
+    gap: spacing.md,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
+    ...elevation.card,
   },
-  notice: { borderRadius: radius.md, padding: spacing.md },
-  noticeText: { fontSize: font.body, lineHeight: 22 },
+  flush: { padding: 0, gap: 0, overflow: 'hidden' },
+  notice: {
+    flexDirection: 'row',
+    gap: spacing.sm + 4,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    padding: spacing.md,
+  },
+  noticeBody: { flex: 1, gap: spacing.xs },
+  noticeAction: { alignSelf: 'flex-start', marginLeft: -spacing.md, paddingHorizontal: spacing.md },
 });

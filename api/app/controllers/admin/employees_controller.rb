@@ -3,7 +3,7 @@ module Admin
     before_action :set_employee, except: %i[index new create]
 
     def index
-      scope = Employee.includes(:site).order(:last_name, :first_name)
+      scope = Employee.includes(:site, :devices).order(:last_name, :first_name)
       if params[:q].present?
         term = "%#{Employee.sanitize_sql_like(params[:q].strip)}%"
         scope = scope.where("code ILIKE :t OR first_name ILIKE :t OR last_name ILIKE :t OR email ILIKE :t OR document_id ILIKE :t", t: term)

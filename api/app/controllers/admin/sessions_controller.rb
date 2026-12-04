@@ -1,6 +1,6 @@
 module Admin
   class SessionsController < ApplicationController
-    layout "admin"
+    layout "auth"
 
     skip_before_action :verify_authenticity_token, only: :destroy
 

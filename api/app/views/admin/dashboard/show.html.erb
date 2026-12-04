@@ -1,5 +1,18 @@
 <h1>Panel · <%= l(Time.zone.today, format: :long) %></h1>
 
+<% if face_mode? && @pending_enrollments.to_i.positive? %>
+  <section class="review" aria-labelledby="dash-review">
+    <span class="review-icon"><%= icon("user-check", size: 22) %></span>
+    <div>
+      <h3 id="dash-review"><%= @pending_enrollments == 1 ? "1 rostro espera tu aprobación" : "#{@pending_enrollments} rostros esperan tu aprobación" %></h3>
+      <p>Estos empleados no pueden marcar asistencia hasta que revises sus fotos.</p>
+    </div>
+    <div class="review-actions">
+      <%= link_to admin_enrollments_path, class: "btn ok lg" do %><span>Revisar ahora</span><%= icon("arrow-right", size: 18) %><% end %>
+    </div>
+  </section>
+<% end %>
+
 <div class="cards">
   <% @status_counts.each do |status, count| %>
     <div class="card">
@@ -7,10 +20,12 @@
       <div class="label">Marcaciones hoy · <%= AdminHelper::STATUS_LABELS[status] %></div>
     </div>
   <% end %>
-  <div class="card">
-    <div class="value"><%= link_to @pending_enrollments, admin_enrollments_path %></div>
-    <div class="label">Enrolamientos pendientes</div>
-  </div>
+  <% if face_mode? %>
+    <%= link_to admin_enrollments_path, class: "card" do %>
+      <div class="value"><%= @pending_enrollments %></div>
+      <div class="label">Rostros por aprobar</div>
+    <% end %>
+  <% end %>
 </div>
 
 <h2>Entradas de hoy por sede</h2>

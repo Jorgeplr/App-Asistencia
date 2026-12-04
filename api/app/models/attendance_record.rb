@@ -1,6 +1,7 @@
 class AttendanceRecord < ApplicationRecord
   STATUSES = %w[pending verified rejected flagged].freeze
   KINDS = %w[check_in check_out].freeze
+  BIOMETRIC_TYPES = %w[fingerprint face iris].freeze
 
   belongs_to :employee
   belongs_to :site
@@ -13,13 +14,27 @@ class AttendanceRecord < ApplicationRecord
 
   validates :client_uuid, presence: true, uniqueness: { scope: :employee_id }, length: { maximum: 64 }
   validates :captured_at, :received_at, presence: true
-  validates :photo, presence: true, on: :create
+  validates :verification_method, inclusion: { in: AttendanceMethod::METHODS }
+  validates :photo, presence: true, on: :create, if: :face_verification?
 
   scope :recent_first, -> { order(captured_at: :desc, id: :desc) }
   scope :awaiting_review, -> { where(status: %w[flagged rejected], reviewed_at: nil) }
 
   def time_zone
     site&.time_zone || Time.zone
+  end
+
+  def face_verification?
+    verification_method == "face"
+  end
+
+  def fingerprint_verification?
+    verification_method == "fingerprint"
+  end
+
+  # El celular confirmó la biometría del dueño (huella) en el momento de marcar.
+  def biometric_passed?
+    biometric.is_a?(Hash) && biometric["passed"] == true
   end
 
   def liveness_passed?

@@ -156,4 +156,44 @@ class Admin::PanelTest < ActionDispatch::IntegrationTest
     delete admin_site_path(site)
     assert_not Site.exists?(site.id)
   end
+
+  test "employee page shows the approval callout with approve/reject when face is pending" do
+    pending_enrollment!
+    sign_in
+    get admin_employee_path(@employee)
+    assert_response :success
+    assert_select ".review h3", /falta tu aprobación/
+    assert_select "form[action=?]", approve_admin_enrollment_path(@employee, from: "employee")
+    assert_select "form[action=?]", reject_admin_enrollment_path(@employee, from: "employee")
+    assert_select ".tag.face-pending", "Por aprobar"
+    assert_select ".photos figure", 3
+    assert_select ".photos figcaption", /Detección del rostro/
+  end
+
+  test "approving from the employee page returns to the employee page" do
+    pending_enrollment!
+    sign_in
+    post approve_admin_enrollment_path(@employee, from: "employee")
+    assert_redirected_to admin_employee_path(@employee)
+    assert @employee.reload.face_approved?
+    follow_redirect!
+    assert_select ".review", count: 0
+    assert_select ".tag.face-approved", "Aprobado"
+  end
+
+  test "approving from the queue returns to the queue" do
+    pending_enrollment!
+    sign_in
+    post approve_admin_enrollment_path(@employee)
+    assert_redirected_to admin_enrollments_path
+  end
+
+  test "nav shows a badge with pending approvals and the queue lists thumbnails" do
+    pending_enrollment!
+    sign_in
+    get admin_enrollments_path
+    assert_select ".nav-link.active[aria-current=page]", /Aprobaciones/
+    assert_select ".nav-badge", "1"
+    assert_select ".queue-item .thumbs img", 3
+  end
 end

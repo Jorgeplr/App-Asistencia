@@ -20,7 +20,7 @@ class Api::V1::AttendanceTest < ActionDispatch::IntegrationTest
     stub_face_ok
     mark
     assert_response :created
-    assert_equal %w[captured_at client_uuid distance_m id kind match_score offline received_at rejection_reason spoof_score status within_geofence].sort,
+    assert_equal %w[captured_at client_uuid distance_m id kind match_score offline received_at rejection_reason spoof_score status verification_method within_geofence].sort,
                  json.keys.sort
     assert_equal "verified", json["status"]
     assert_equal true, json["within_geofence"]

@@ -6,6 +6,8 @@ ENV["FACE_SERVICE_URL"] = "http://face-service.test:8000"
 ENV["FACE_MATCH_THRESHOLD"] = "0.363"
 ENV["FACE_SPOOF_THRESHOLD"] = "0.5"
 ENV["OFFLINE_MAX_HOURS"] = "12"
+# La mayoría de tests cubren el flujo facial; los de huella usan `with_attendance_method`.
+ENV["ATTENDANCE_METHOD"] = "face"
 
 require_relative "../config/environment"
 require "rails/test_help"
@@ -58,6 +60,25 @@ module TestFactories
   def stub_face_error(code, status: 422)
     stub_request(:post, FACE_URL).to_return(status: status, body: { error: code, message: "x" }.to_json,
                                             headers: { "Content-Type" => "application/json" })
+  end
+
+  # Cambia el método de marcación del servidor durante el bloque.
+  def with_attendance_method(method)
+    previous = ENV["ATTENDANCE_METHOD"]
+    ENV["ATTENDANCE_METHOD"] = method
+    yield
+  ensure
+    ENV["ATTENDANCE_METHOD"] = previous
+  end
+
+  def build_fingerprint_record(employee, **attrs)
+    employee.attendance_records.create!({
+      site: employee.site, kind: "check_in", client_uuid: SecureRandom.uuid, verification_method: "fingerprint",
+      captured_at: Time.current, received_at: Time.current,
+      latitude: employee.site.latitude, longitude: employee.site.longitude, accuracy_m: 10,
+      mocked_location: false, biometric: { "passed" => true, "type" => "fingerprint", "security_level" => "strong" },
+      offline: false, status: "pending"
+    }.merge(attrs))
   end
 
   def jpeg_bytes

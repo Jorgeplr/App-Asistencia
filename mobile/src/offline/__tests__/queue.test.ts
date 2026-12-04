@@ -62,7 +62,9 @@ function payload(over: Partial<AttendancePayload> = {}): AttendancePayload {
     longitude: -79.92,
     accuracy_m: 12,
     mocked_location: false,
+    method: 'face',
     liveness: { passed: true, steps: ['blink', 'smile'], duration_ms: 3400 },
+    biometric: null,
     photo_uri: 'file:///cache/photo.jpg',
     ...over,
   };
@@ -101,6 +103,58 @@ function setup(send: jest.Mock, start = new Date('2026-12-04T13:00:00Z')) {
 }
 
 // --- Tests ------------------------------------------------------------------
+
+const fingerprint = (): Partial<AttendancePayload> => ({
+  method: 'fingerprint',
+  liveness: null,
+  biometric: { passed: true, type: 'fingerprint', security_level: 'strong' },
+  photo_uri: null,
+});
+
+describe('offline queue · huella', () => {
+  it('encola sin foto y reconstruye el payload con la biometría', async () => {
+    const send = jest.fn(async (p: AttendancePayload) => record(p));
+    const { q, photos } = setup(send);
+    const p = payload(fingerprint());
+    const row = await q.enqueue(p);
+    expect(row.photo_path).toBe('');
+    expect(row.method).toBe('fingerprint');
+    expect(photos.files.size).toBe(0);
+
+    const summary = await q.sync();
+    expect(summary.sent).toHaveLength(1);
+    expect(summary.failed).toBe(0);
+    expect(send.mock.calls[0]![0]).toMatchObject({
+      method: 'fingerprint',
+      photo_uri: null,
+      liveness: null,
+      biometric: { passed: true, type: 'fingerprint', security_level: 'strong' },
+    });
+  });
+
+  it('descartar una marcación sin foto no intenta borrar archivos', async () => {
+    const { q, photos } = setup(jest.fn());
+    const remove = jest.spyOn(photos, 'remove');
+    const p = payload(fingerprint());
+    await q.enqueue(p);
+    await q.discard(p.client_uuid);
+    expect(remove).not.toHaveBeenCalled();
+    expect(await q.count()).toBe(0);
+  });
+
+  it('filas antiguas sin columna method se envían como rostro', async () => {
+    const send = jest.fn(async (p: AttendancePayload) => record(p));
+    const { q, repo } = setup(send);
+    const p = payload();
+    await q.enqueue(p);
+    const legacy = { ...repo.rows.get(p.client_uuid)! } as Partial<PendingMarkRow>;
+    delete legacy.method;
+    delete legacy.biometric_json;
+    repo.rows.set(p.client_uuid, legacy as PendingMarkRow);
+    await q.sync();
+    expect(send.mock.calls[0]![0]).toMatchObject({ method: 'face', biometric: null });
+  });
+});
 
 describe('offline queue', () => {
   it('enqueue guarda la fila y persiste la foto', async () => {

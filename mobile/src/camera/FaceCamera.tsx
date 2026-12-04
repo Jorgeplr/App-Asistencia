@@ -8,7 +8,7 @@ import {
   useState,
   type Ref,
 } from 'react';
-import { AppState, Platform, StyleSheet, Text, View } from 'react-native';
+import { AppState, Platform, StyleSheet, View } from 'react-native';
 import {
   Camera,
   CommonResolutions,
@@ -17,8 +17,10 @@ import {
 } from 'react-native-vision-camera';
 import { createFaceDetectorOutput, type Face } from 'react-native-vision-camera-face-detector';
 
+import { AppText } from '@/components/AppText';
+import { EmptyState } from '@/components/EmptyState';
 import type { FaceSample } from '@/liveness/challenge';
-import { colors, font, spacing } from '@/theme';
+import { colors, radius, spacing } from '@/theme';
 
 import { toFaceSample, type SampleDebug } from './faceSample';
 import { preparePhoto, toFileUri } from './photo';
@@ -120,7 +122,12 @@ export function FaceCamera({ ref, active = true, onSample, onError, showDebug = 
   if (!device) {
     return (
       <View style={[StyleSheet.absoluteFill, styles.center]}>
-        <Text style={styles.msg}>No se encontró una cámara frontal en este dispositivo.</Text>
+        <EmptyState
+          icon="camera-reverse-outline"
+          tone="neutral"
+          title="Cámara no disponible"
+          text="No se encontró una cámara frontal en este dispositivo."
+        />
       </View>
     );
   }
@@ -137,24 +144,23 @@ export function FaceCamera({ ref, active = true, onSample, onError, showDebug = 
         onError={(e) => onError?.(e)}
       />
       {showDebug && debug ? (
-        <Text style={styles.debug}>
+        <AppText variant="caption" tone="onPrimary" style={styles.debug}>
           yaw ML Kit {debug.rawYaw.toFixed(1)}° · userYaw {debug.userYaw.toFixed(1)}° (+ = derecha)
-        </Text>
+        </AppText>
       ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  center: { alignItems: 'center', justifyContent: 'center', backgroundColor: '#000' },
-  msg: { color: '#fff', fontSize: font.body, padding: spacing.lg, textAlign: 'center' },
+  center: { alignItems: 'center', justifyContent: 'center', backgroundColor: colors.background },
   debug: {
     position: 'absolute',
-    top: spacing.xxl * 2,
+    top: spacing.md,
     alignSelf: 'center',
-    color: colors.primaryText,
-    backgroundColor: colors.overlay,
+    backgroundColor: colors.scrim,
     paddingHorizontal: spacing.sm,
-    fontSize: font.small,
+    borderRadius: radius.sm,
+    overflow: 'hidden',
   },
 });

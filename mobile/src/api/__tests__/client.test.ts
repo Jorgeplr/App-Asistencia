@@ -1,4 +1,4 @@
-import { ApiError, createApiClient, type FetchLike, type TokenStore } from '../client';
+import { ApiError, CLIENT_ERROR_STATUS, createApiClient, type FetchLike, type TokenStore } from '../client';
 import type { AuthResponse, Employee } from '../types';
 
 const employee = { id: 1, code: 'EMP001' } as unknown as Employee;
@@ -181,6 +181,32 @@ describe('api client', () => {
     expect(err.status).toBe(0);
     expect(err.code).toBe('network_error');
     expect(err.isNetwork).toBe(true);
+    expect(state.cleared).toBe(false);
+  });
+
+  it('el FetchError de expo/fetch ("fetch failed: …") también es error de red', async () => {
+    const fetchFn: FetchLike = async () => {
+      throw new Error('fetch failed: java.net.ConnectException: Failed to connect');
+    };
+    const { store } = memoryTokens('a', 'r');
+    const { client } = makeClient(fetchFn, store);
+    const err = (await client.request('/api/v1/me').catch((e: unknown) => e)) as ApiError;
+    expect(err.code).toBe('network_error');
+    expect(err.isNetwork).toBe(true);
+  });
+
+  it('un fallo al armar la petición NO se disfraza de error de red', async () => {
+    // Así falla expo/fetch con un FormData que no sabe serializar: antes de tocar la red.
+    const fetchFn: FetchLike = async () => {
+      throw new Error('Unsupported FormDataPart implementation');
+    };
+    const { store, state } = memoryTokens('a', 'r');
+    const { client } = makeClient(fetchFn, store);
+    const err = (await client.request('/api/v1/attendance', { method: 'POST' }).catch((e: unknown) => e)) as ApiError;
+    expect(err.status).toBe(CLIENT_ERROR_STATUS);
+    expect(err.code).toBe('request_build_failed');
+    expect(err.isNetwork).toBe(false);
+    expect(err.details).toMatchObject({ cause: 'Unsupported FormDataPart implementation' });
     expect(state.cleared).toBe(false);
   });
 

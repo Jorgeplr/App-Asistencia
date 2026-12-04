@@ -1,22 +1,34 @@
 import NetInfo from '@react-native-community/netinfo';
 import { useQueryClient } from '@tanstack/react-query';
 import * as Crypto from 'expo-crypto';
+import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, StyleSheet, Text, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { ActivityIndicator, Linking, StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { isApiError } from '@/api/client';
 import { createAttendance } from '@/api/endpoints';
-import type { AttendanceKind, AttendancePayload, AttendanceRecord } from '@/api/types';
+import type { AttendanceKind, AttendancePayload, AttendanceRecord, BiometricResult, Site } from '@/api/types';
 import { useAuthStore } from '@/auth/store';
+import { confirmWithBiometrics, getBiometricAvailability, openBiometricSettings } from '@/biometric/biometrics';
+import { BIOMETRIC_FAILURE_TEXT, BiometricError, type BiometricFailure } from '@/biometric/errors';
 import { CameraPermissionGate } from '@/camera/CameraPermissionGate';
 import { FaceCamera, type FaceCameraHandle } from '@/camera/FaceCamera';
 import { OvalOverlay } from '@/camera/OvalOverlay';
+import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { Card, Notice } from '@/components/Card';
+import { Divider } from '@/components/Divider';
+import { Icon, type IconName } from '@/components/Icon';
+import { IconButton } from '@/components/IconButton';
+import { IconTile } from '@/components/IconTile';
+import { InfoRow } from '@/components/InfoRow';
+import { enterFade, enterUp } from '@/components/motion';
 import { Screen } from '@/components/Screen';
-import { StatusChip, type ChipStatus } from '@/components/StatusChip';
+import { STATUS_VISUAL, StatusChip, type ChipStatus } from '@/components/StatusChip';
 import { checkGeofence } from '@/geo/geofence';
 import {
   ensureLocationPermission,
@@ -29,10 +41,27 @@ import {
   LivenessChallenge,
   type ChallengeSnapshot,
   type FaceSample,
+  type LivenessStep as ChallengeStep,
 } from '@/liveness/challenge';
 import { useQueueStore } from '@/offline/store';
-import { errorMessage, isoWithOffset, KIND_LABEL, rejectionText } from '@/texts';
-import { colors, font, radius, spacing } from '@/theme';
+import { errorMessage, formatTime, isoWithOffset, KIND_LABEL, rejectionText } from '@/texts';
+import { colors, radius, spacing, type Tone } from '@/theme';
+
+const KIND_ICON: Record<AttendanceKind, IconName> = {
+  check_in: 'log-in-outline',
+  check_out: 'log-out-outline',
+};
+
+/** Icono de cada reto de la prueba de vida (la vista de cámara es espejo). */
+const STEP_ICON: Record<ChallengeStep, IconName> = {
+  blink: 'eye-outline',
+  turn_left: 'arrow-back-outline',
+  turn_right: 'arrow-forward-outline',
+  smile: 'happy-outline',
+};
+
+/** Divisor alineado con el texto de las filas (tile sm 32 + gap md). */
+const ROW_INSET = 32 + spacing.md;
 
 type Outcome =
   | { type: 'server'; record: AttendanceRecord }
@@ -46,6 +75,7 @@ type Phase =
   | { name: 'location_error'; message: string }
   | { name: 'confirm'; fix: GpsFix; warnings: string[] }
   | { name: 'liveness'; fix: GpsFix }
+  | { name: 'biometric'; fix: GpsFix }
   | { name: 'sending' }
   | { name: 'result'; outcome: Outcome };
 
@@ -59,6 +89,12 @@ export default function MarkScreen() {
   const enqueue = useQueueStore((s) => s.enqueue);
   const queryClient = useQueryClient();
   const kind: AttendanceKind = parseKind(params.kind) ?? employee?.next_kind ?? 'check_in';
+  const method = employee?.attendance_method ?? 'face';
+  /** Paso de identidad tras ubicar: huella del celular o cámara + prueba de vida. */
+  const identityPhase = useCallback(
+    (fix: GpsFix): Phase => (method === 'fingerprint' ? { name: 'biometric', fix } : { name: 'liveness', fix }),
+    [method],
+  );
 
   const [phase, setPhase] = useState<Phase>({ name: 'permission' });
 
@@ -94,14 +130,14 @@ export default function MarkScreen() {
           `La precisión del GPS es baja (±${Math.round(fix.accuracy_m)} m). Si puedes, acércate a una ventana o sal a un lugar abierto.`,
         );
       }
-      setPhase(warnings.length > 0 ? { name: 'confirm', fix, warnings } : { name: 'liveness', fix });
+      setPhase(warnings.length > 0 ? { name: 'confirm', fix, warnings } : identityPhase(fix));
     } catch (e) {
       setPhase({
         name: 'location_error',
         message: e instanceof LocationError ? e.message : errorMessage(e),
       });
     }
-  }, [site]);
+  }, [site, identityPhase]);
 
   const afterPermission = useCallback(
     async (perm: PermissionResult) => {
@@ -166,64 +202,86 @@ export default function MarkScreen() {
   switch (phase.name) {
     case 'permission':
     case 'locating':
-      return (
+      return phase.name === 'permission' ? (
         <Waiting
-          text={phase.name === 'permission' ? 'Revisando permisos…' : 'Obteniendo tu ubicación…'}
+          icon="location-outline"
+          text="Revisando permisos…"
+          caption="Necesitamos tu ubicación solo en el momento de marcar."
+          onCancel={close}
+        />
+      ) : (
+        <Waiting
+          icon="locate-outline"
+          text="Obteniendo tu ubicación…"
+          caption="Comprobamos que estás en tu sede de trabajo."
           onCancel={close}
         />
       );
 
     case 'permission_denied':
       return (
-        <Screen
+        <Stage
+          icon="location-outline"
+          tone="warning"
           title="Permiso de ubicación"
+          text="Para marcar necesitamos tu ubicación en este momento, y así comprobar que estás en tu sede. Solo se toma al marcar; no se rastrea tu ubicación en segundo plano."
           footer={
             <>
               {phase.blocked ? (
-                <Button title="Abrir ajustes" onPress={() => void Linking.openSettings()} />
+                <Button
+                  title="Abrir ajustes"
+                  icon="settings-outline"
+                  onPress={() => void Linking.openSettings()}
+                />
               ) : (
-                <Button title="Permitir ubicación" onPress={start} />
+                <Button title="Permitir ubicación" icon="location-outline" onPress={start} />
               )}
               <Button title="Cancelar" variant="ghost" onPress={close} />
             </>
           }
         >
-          <Text style={styles.p}>
-            Para marcar necesitamos tu ubicación en este momento, y así comprobar que estás en tu
-            sede. Solo se toma al marcar; no se rastrea tu ubicación en segundo plano.
-          </Text>
           {phase.blocked ? (
             <Notice tone="warning" text="El permiso fue negado. Actívalo en Ajustes → Permisos → Ubicación." />
           ) : null}
-        </Screen>
+        </Stage>
       );
 
     case 'location_error':
       return (
-        <Screen
+        <Stage
+          icon="location-outline"
+          tone="danger"
           title="Ubicación no disponible"
+          text={phase.message}
           footer={
             <>
-              <Button title="Reintentar" onPress={() => void locate()} />
+              <Button title="Reintentar" icon="refresh-outline" onPress={() => void locate()} />
               <Button title="Cancelar" variant="ghost" onPress={close} />
             </>
           }
-        >
-          <Notice tone="danger" text={phase.message} />
-        </Screen>
+        />
       );
 
     case 'confirm':
       return (
-        <Screen
+        <Stage
+          icon="warning-outline"
+          tone="warning"
           title="Antes de continuar"
+          text="Revisa estos avisos sobre tu ubicación."
           footer={
             <>
               <Button
                 title="Continuar de todos modos"
-                onPress={() => setPhase({ name: 'liveness', fix: phase.fix })}
+                icon="arrow-forward-outline"
+                onPress={() => setPhase(identityPhase(phase.fix))}
               />
-              <Button title="Volver a ubicarme" variant="secondary" onPress={() => void locate()} />
+              <Button
+                title="Volver a ubicarme"
+                icon="locate-outline"
+                variant="secondary"
+                onPress={() => void locate()}
+              />
               <Button title="Cancelar" variant="ghost" onPress={close} />
             </>
           }
@@ -231,10 +289,10 @@ export default function MarkScreen() {
           {phase.warnings.map((w) => (
             <Notice key={w} tone="warning" text={w} />
           ))}
-          <Text style={styles.muted}>
+          <AppText variant="caption" tone="muted" align="center">
             El servidor toma la decisión final y deja registrado el intento.
-          </Text>
-        </Screen>
+          </AppText>
+        </Stage>
       );
 
     case 'liveness':
@@ -251,15 +309,47 @@ export default function MarkScreen() {
               longitude: phase.fix.longitude,
               accuracy_m: phase.fix.accuracy_m,
               mocked_location: phase.fix.mocked,
+              method: 'face',
               liveness,
+              biometric: null,
               photo_uri: photoUri,
             })
           }
         />
       );
 
+    case 'biometric':
+      return (
+        <BiometricStep
+          kind={kind}
+          distanceText={site ? distanceText(site, phase.fix) : null}
+          onCancel={close}
+          onConfirmed={(biometric, capturedAt) =>
+            void submit({
+              client_uuid: Crypto.randomUUID(),
+              kind,
+              captured_at: capturedAt,
+              latitude: phase.fix.latitude,
+              longitude: phase.fix.longitude,
+              accuracy_m: phase.fix.accuracy_m,
+              mocked_location: phase.fix.mocked,
+              method: 'fingerprint',
+              liveness: null,
+              biometric,
+              photo_uri: null,
+            })
+          }
+        />
+      );
+
     case 'sending':
-      return <Waiting text="Enviando marcación…" />;
+      return (
+        <Waiting
+          icon="cloud-upload-outline"
+          text="Enviando marcación…"
+          caption="No cierres la app; tomará unos segundos."
+        />
+      );
 
     case 'result':
       return <ResultView kind={kind} outcome={phase.outcome} onDone={close} onRetry={start} />;
@@ -268,15 +358,64 @@ export default function MarkScreen() {
 
 // -----------------------------------------------------------------------------
 
-function Waiting({ text, onCancel }: { text: string; onCancel?: () => void }) {
+/** Layout centrado común a las etapas sin cámara: IconTile + título + texto + acciones abajo. */
+function Stage({
+  icon,
+  tone = 'primary',
+  title,
+  text,
+  busy = false,
+  footer,
+  children,
+}: {
+  icon: IconName;
+  tone?: Tone;
+  title: string;
+  text?: string;
+  busy?: boolean;
+  footer?: ReactNode;
+  children?: ReactNode;
+}) {
   return (
-    <SafeAreaView style={styles.center}>
-      <ActivityIndicator size="large" color={colors.primary} />
-      <Text style={styles.waitText} accessibilityLiveRegion="polite">
-        {text}
-      </Text>
-      {onCancel ? <Button title="Cancelar" variant="ghost" onPress={onCancel} /> : null}
-    </SafeAreaView>
+    <Screen footer={footer} contentStyle={styles.stageContent}>
+      <Animated.View entering={enterUp()} style={styles.stageHead} accessibilityLiveRegion="polite">
+        <IconTile name={icon} tone={tone} size="xl" />
+        <View style={styles.stageText}>
+          <AppText variant="headline" align="center">
+            {title}
+          </AppText>
+          {text ? (
+            <AppText variant="body" tone="muted" align="center">
+              {text}
+            </AppText>
+          ) : null}
+        </View>
+        {busy ? <ActivityIndicator size="large" color={colors.primary} /> : null}
+      </Animated.View>
+      {children}
+    </Screen>
+  );
+}
+
+function Waiting({
+  icon,
+  text,
+  caption,
+  onCancel,
+}: {
+  icon: IconName;
+  text: string;
+  caption?: string;
+  onCancel?: () => void;
+}) {
+  return (
+    <Stage
+      icon={icon}
+      title={text}
+      text={caption}
+      busy
+      footer={onCancel ? <Button title="Cancelar" variant="ghost" onPress={onCancel} /> : undefined}
+    />
   );
 }
 
@@ -352,9 +491,29 @@ function LivenessStep({
   const stepNumber = Math.min(snap.stepIndex + 1, snap.steps.length);
   const seconds = snap.stepRemainingMs !== null ? Math.ceil(snap.stepRemainingMs / 1000) : null;
 
+  let challengeIcon: IconName = 'scan-outline';
+  let challengeTone: Tone = 'primary';
+  let overline = 'Prepárate';
+  if (snap.phase === 'step' && snap.currentStep) {
+    challengeIcon = STEP_ICON[snap.currentStep];
+    overline = `Paso ${stepNumber} de ${snap.steps.length}`;
+  } else if (snap.phase === 'return_frontal') {
+    challengeIcon = 'person-outline';
+    overline = 'Último paso';
+  } else if (snap.phase === 'passed') {
+    challengeIcon = 'camera-outline';
+    challengeTone = 'success';
+    overline = 'Verificación superada';
+  } else if (failed) {
+    challengeIcon = 'alert-circle-outline';
+    challengeTone = 'danger';
+    overline = 'Verificación no superada';
+  }
+
   return (
-    <SafeAreaView style={styles.dark}>
-      <CameraPermissionGate onCancel={onCancel}>
+    <CameraPermissionGate safeArea onCancel={onCancel}>
+      <View style={styles.dark}>
+        <StatusBar style="light" />
         <View style={styles.flex}>
           <FaceCamera
             ref={cameraRef}
@@ -364,32 +523,209 @@ function LivenessStep({
             showDebug={__DEV__}
           />
           <OvalOverlay highlight={snap.phase === 'passed' || snap.phase === 'return_frontal'} />
-          <View style={styles.topPanel}>
-            <Text style={styles.topTitle}>{KIND_LABEL[kind]} · Verificación</Text>
-            {snap.phase === 'step' ? (
-              <Text style={styles.progress}>
-                Paso {stepNumber} de {snap.steps.length}
-                {seconds !== null ? ` · ${seconds} s` : ''}
-              </Text>
+          <SafeAreaView edges={['top']} style={styles.topBar}>
+            <IconButton icon="close-outline" variant="onDark" accessibilityLabel="Cancelar marcación" onPress={onCancel} />
+            <View style={styles.topText}>
+              <AppText variant="overline" tone="onPrimaryMuted" align="center">
+                Verificación facial
+              </AppText>
+              <AppText variant="label" tone="onPrimary" align="center">
+                {KIND_LABEL[kind]}
+              </AppText>
+            </View>
+            <View style={styles.topSpacer} />
+          </SafeAreaView>
+        </View>
+
+        <SafeAreaView edges={['bottom']} style={styles.panel}>
+          <View style={styles.challengeRow}>
+            <Animated.View key={challengeIcon} entering={enterFade()}>
+              <IconTile name={challengeIcon} tone={challengeTone} size="lg" />
+            </Animated.View>
+            <View style={styles.challengeText}>
+              <AppText variant="overline" tone={failed ? 'danger' : 'primary'}>
+                {overline}
+              </AppText>
+              <AppText
+                variant="headline"
+                tone={failed ? 'danger' : 'default'}
+                accessibilityRole="text"
+                accessibilityLiveRegion="assertive"
+              >
+                {snap.phase === 'passed' ? 'Tomando foto…' : snap.instruction}
+              </AppText>
+            </View>
+            {snap.phase === 'step' && seconds !== null ? (
+              <View style={styles.countdown} accessible accessibilityLabel={`Quedan ${seconds} segundos`}>
+                <Icon name="timer-outline" size="sm" color={colors.primary} />
+                <AppText variant="label" tone="primary" style={styles.tabular}>
+                  {seconds} s
+                </AppText>
+              </View>
             ) : null}
           </View>
-          <View style={styles.bottomPanel}>
-            <Text
-              style={[styles.instruction, failed && styles.instructionFail]}
-              accessibilityLiveRegion="assertive"
+
+          {snap.steps.length > 0 ? (
+            <View
+              style={styles.dots}
+              accessible
+              accessibilityRole="progressbar"
+              accessibilityLabel={`Paso ${stepNumber} de ${snap.steps.length}`}
+              accessibilityValue={{ min: 0, max: snap.steps.length, now: Math.min(snap.stepIndex, snap.steps.length) }}
             >
-              {snap.phase === 'passed' ? 'Tomando foto…' : snap.instruction}
-            </Text>
-            {captureError ? <Notice tone="danger" text={captureError} /> : null}
-            {cameraError ? <Notice tone="danger" text={cameraError} /> : null}
-            {failed || captureError ? <Button title="Intentar de nuevo" onPress={retry} /> : null}
-            <Button title="Cancelar" variant="ghost" onPress={onCancel} style={styles.cancelBtn} />
-          </View>
-        </View>
-      </CameraPermissionGate>
-    </SafeAreaView>
+              {snap.steps.map((s, i) => {
+                const done = i < snap.stepIndex || snap.phase === 'passed';
+                const current = i === snap.stepIndex && snap.phase === 'step';
+                return (
+                  <View
+                    key={s}
+                    style={[
+                      styles.dot,
+                      current && styles.dotCurrent,
+                      { backgroundColor: done ? colors.success : current ? colors.primary : colors.border },
+                    ]}
+                  />
+                );
+              })}
+            </View>
+          ) : null}
+
+          {captureError ? <Notice tone="danger" text={captureError} /> : null}
+          {cameraError ? <Notice tone="danger" text={cameraError} /> : null}
+          {failed || captureError ? (
+            <Button title="Intentar de nuevo" icon="refresh-outline" onPress={retry} />
+          ) : null}
+        </SafeAreaView>
+      </View>
+    </CameraPermissionGate>
   );
 }
+
+function distanceText(site: Site, fix: GpsFix): string {
+  const g = checkGeofence(site, fix.latitude, fix.longitude, fix.accuracy_m);
+  return g.within
+    ? `Ubicación confirmada · a ${Math.round(g.distance_m)} m de ${site.name}`
+    : `Fuera de tu sede · a ${Math.round(g.distance_m)} m de ${site.name}`;
+}
+
+type BiometricUi =
+  | { state: 'checking' }
+  | { state: 'prompting' }
+  | { state: 'failed'; failure: BiometricFailure };
+
+/** Confirma la identidad con la huella del celular (el sistema muestra su propio diálogo). */
+function BiometricStep({
+  kind,
+  distanceText: locationText,
+  onCancel,
+  onConfirmed,
+}: {
+  kind: AttendanceKind;
+  distanceText: string | null;
+  onCancel: () => void;
+  onConfirmed: (biometric: BiometricResult, capturedAt: string) => void;
+}) {
+  const [ui, setUi] = useState<BiometricUi>({ state: 'checking' });
+  const [label, setLabel] = useState('huella');
+  const busyRef = useRef(false);
+
+  const prompt = useCallback(async () => {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setUi({ state: 'prompting' });
+    try {
+      const biometric = await confirmWithBiometrics({
+        prompt: `Confirma tu ${KIND_LABEL[kind].toLowerCase()}`,
+        subtitle: 'Coloca tu dedo en el sensor',
+      });
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => undefined);
+      onConfirmed(biometric, isoWithOffset(new Date()));
+    } catch (e) {
+      busyRef.current = false;
+      setUi({ state: 'failed', failure: e instanceof BiometricError ? e.failure : 'unknown' });
+    }
+  }, [kind, onConfirmed]);
+
+  useEffect(() => {
+    // Al entrar: comprobar que hay huella registrada y abrir el diálogo directamente.
+    void getBiometricAvailability()
+      .then((a) => {
+        if (a.state === 'ready') {
+          setLabel(a.label);
+          void prompt();
+        } else {
+          if (a.state === 'not_enrolled') setLabel(a.label);
+          setUi({ state: 'failed', failure: a.state });
+        }
+      })
+      .catch(() => setUi({ state: 'failed', failure: 'unknown' }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const failure = ui.state === 'failed' ? ui.failure : null;
+  const info = failure ? BIOMETRIC_FAILURE_TEXT[failure] : null;
+  const blocking = failure === 'not_enrolled' || failure === 'unavailable';
+  const softFailure = failure === 'cancelled';
+
+  let title = `Confirma con tu ${label}`;
+  let text = `Coloca tu dedo en el sensor para registrar tu ${KIND_LABEL[kind].toLowerCase()}.`;
+  let tone: Tone = 'primary';
+  if (ui.state === 'checking') {
+    title = 'Preparando el sensor…';
+  } else if (info && !softFailure) {
+    title = info.title;
+    text = info.text;
+    tone = blocking ? 'warning' : 'danger';
+  }
+
+  return (
+    <Stage
+      icon={failure && !softFailure && !blocking ? 'alert-circle-outline' : 'finger-print-outline'}
+      tone={tone}
+      title={title}
+      text={text}
+      busy={ui.state === 'checking'}
+      footer={
+        <>
+          {failure === 'not_enrolled' ? (
+            <>
+              <Button
+                title="Configurar huella"
+                icon="settings-outline"
+                onPress={() => void openBiometricSettings()}
+              />
+              <Button
+                title="Ya la configuré"
+                icon="finger-print-outline"
+                variant="secondary"
+                onPress={() => void prompt()}
+              />
+            </>
+          ) : failure !== 'unavailable' ? (
+            <Button
+              title={`Usar ${label}`}
+              icon="finger-print-outline"
+              size="lg"
+              onPress={() => void prompt()}
+              loading={ui.state === 'prompting'}
+              disabled={ui.state === 'checking'}
+            />
+          ) : null}
+          <Button title="Cancelar" variant="ghost" onPress={onCancel} />
+        </>
+      }
+    >
+      {locationText ? (
+        <Notice tone={locationText.startsWith('Fuera') ? 'warning' : 'success'} icon="location-outline" text={locationText} />
+      ) : null}
+      <AppText variant="caption" tone="subtle" align="center">
+        Tu huella se valida en este celular y nunca se envía al servidor.
+      </AppText>
+    </Stage>
+  );
+}
+
+type HapticType = Haptics.NotificationFeedbackType;
 
 function ResultView({
   kind,
@@ -404,9 +740,11 @@ function ResultView({
 }) {
   let title: string;
   let body: string | null = null;
-  let tone: 'success' | 'warning' | 'danger' | 'info' = 'info';
+  let tone: Tone;
+  let icon: IconName;
   let chip: ChipStatus | null = null;
   let canRetry = false;
+  let haptic: HapticType;
 
   if (outcome.type === 'queued') {
     title = 'Guardada sin conexión';
@@ -415,102 +753,183 @@ function ResultView({
         ? 'No hay internet. Tu marcación quedó guardada en el teléfono y se enviará automáticamente cuando vuelvas a tener conexión.'
         : 'No pudimos comunicarnos con el servidor. Tu marcación quedó guardada y se reenviará automáticamente.';
     chip = 'queued';
-    tone = 'warning';
+    tone = 'neutral';
+    icon = 'cloud-upload-outline';
+    haptic = Haptics.NotificationFeedbackType.Warning;
   } else if (outcome.type === 'error') {
     title = 'No se pudo registrar';
     body = outcome.message;
     tone = 'danger';
+    icon = 'alert-circle-outline';
     canRetry = true;
+    haptic = Haptics.NotificationFeedbackType.Error;
   } else {
     const r = outcome.record;
     chip = r.status;
+    tone = STATUS_VISUAL[r.status].tone;
+    icon = STATUS_VISUAL[r.status].icon;
     switch (r.status) {
       case 'verified':
         title = `¡${KIND_LABEL[kind]} registrada!`;
-        tone = 'success';
+        haptic = Haptics.NotificationFeedbackType.Success;
         break;
       case 'pending':
         title = 'Marcación recibida';
         body = 'Estamos verificando tu identidad. Revisa el estado en Historial en unos minutos.';
-        tone = 'info';
+        haptic = Haptics.NotificationFeedbackType.Success;
         break;
       case 'flagged':
         title = 'Registrada con observación';
         body = rejectionText(r.rejection_reason) ?? 'RRHH revisará esta marcación.';
-        tone = 'warning';
+        haptic = Haptics.NotificationFeedbackType.Warning;
         break;
       case 'rejected':
         title = 'Marcación rechazada';
         body = rejectionText(r.rejection_reason) ?? 'La marcación no pasó la verificación.';
-        tone = 'danger';
         canRetry = true;
+        haptic = Haptics.NotificationFeedbackType.Error;
         break;
     }
   }
+
+  useEffect(() => {
+    void Haptics.notificationAsync(haptic).catch(() => undefined);
+  }, [haptic]);
+
+  const record = outcome.type === 'server' ? outcome.record : null;
 
   return (
     <Screen
       footer={
         <>
-          {canRetry ? <Button title="Intentar de nuevo" onPress={onRetry} /> : null}
-          <Button title="Listo" variant={canRetry ? 'secondary' : 'primary'} onPress={onDone} />
+          {canRetry ? <Button title="Intentar de nuevo" icon="refresh-outline" onPress={onRetry} /> : null}
+          <Button
+            title="Listo"
+            icon={canRetry ? undefined : 'checkmark-outline'}
+            variant={canRetry ? 'secondary' : 'primary'}
+            onPress={onDone}
+          />
         </>
       }
-      contentStyle={styles.resultContent}
+      contentStyle={styles.stageContent}
     >
-      <Card style={styles.resultCard}>
+      <Animated.View entering={enterUp(0)} style={styles.stageHead} accessibilityLiveRegion="polite">
+        <IconTile name={icon} tone={tone} size="xl" />
+        <View style={styles.stageText}>
+          <AppText variant="title" align="center">
+            {title}
+          </AppText>
+          {body ? (
+            <AppText variant="body" tone="muted" align="center">
+              {body}
+            </AppText>
+          ) : null}
+        </View>
         {chip ? <StatusChip status={chip} /> : null}
-        <Text style={[styles.resultTitle, { color: TONE_COLOR[tone] }]} accessibilityRole="header">
-          {title}
-        </Text>
-        {body ? <Text style={styles.p}>{body}</Text> : null}
-        {outcome.type === 'server' && outcome.record.distance_m !== null ? (
-          <Text style={styles.muted}>
-            Distancia a la sede: {Math.round(outcome.record.distance_m)} m
-          </Text>
-        ) : null}
-      </Card>
+      </Animated.View>
+
+      {outcome.type !== 'error' ? (
+        <Animated.View entering={enterUp(1)}>
+          <Card style={styles.details}>
+            <InfoRow icon={KIND_ICON[kind]} label="Tipo" value={KIND_LABEL[kind]} />
+            {record ? (
+              <>
+                <Divider inset={ROW_INSET} />
+                <InfoRow icon="time-outline" label="Hora" value={formatTime(record.captured_at)} />
+                {record.verification_method === 'fingerprint' ? (
+                  <>
+                    <Divider inset={ROW_INSET} />
+                    <InfoRow icon="finger-print-outline" tone="success" label="Identidad" value="Confirmada con huella" />
+                  </>
+                ) : null}
+                {record.distance_m !== null ? (
+                  <>
+                    <Divider inset={ROW_INSET} />
+                    <InfoRow
+                      icon="location-outline"
+                      label="Distancia a la sede"
+                      value={`${Math.round(record.distance_m)} m`}
+                    />
+                  </>
+                ) : null}
+                {record.match_score !== null ? (
+                  <>
+                    <Divider inset={ROW_INSET} />
+                    <InfoRow
+                      icon="scan-outline"
+                      label="Coincidencia facial"
+                      value={`${Math.round(record.match_score * 100)} %`}
+                    />
+                  </>
+                ) : null}
+                <Divider inset={ROW_INSET} />
+                <InfoRow
+                  icon={record.offline ? 'cloud-offline-outline' : 'cloud-done-outline'}
+                  tone="neutral"
+                  label="Modo offline"
+                  value={record.offline ? 'Sí' : 'No'}
+                />
+              </>
+            ) : (
+              <>
+                <Divider inset={ROW_INSET} />
+                <InfoRow
+                  icon="cloud-offline-outline"
+                  tone="neutral"
+                  label="Modo offline"
+                  value="Sí · se enviará al reconectar"
+                />
+              </>
+            )}
+          </Card>
+        </Animated.View>
+      ) : null}
     </Screen>
   );
 }
 
-const TONE_COLOR = {
-  success: colors.success,
-  warning: colors.warning,
-  danger: colors.danger,
-  info: colors.info,
-} as const;
-
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  dark: { flex: 1, backgroundColor: '#000' },
-  center: {
-    flex: 1,
+  dark: { flex: 1, backgroundColor: colors.cameraBg },
+  stageContent: { flexGrow: 1, justifyContent: 'center' },
+  stageHead: { alignItems: 'center', gap: spacing.md },
+  stageText: { gap: spacing.xs, alignItems: 'center' },
+  topBar: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.sm,
+  },
+  topText: { flex: 1, gap: 2, paddingTop: spacing.sm },
+  topSpacer: { width: 48 },
+  panel: {
+    marginTop: -radius.xl,
+    backgroundColor: colors.surface,
+    borderTopLeftRadius: radius.xl,
+    borderTopRightRadius: radius.xl,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.md,
     gap: spacing.md,
-    padding: spacing.lg,
-    backgroundColor: colors.background,
   },
-  waitText: { fontSize: font.large, color: colors.text, textAlign: 'center' },
-  p: { fontSize: font.body, color: colors.text, lineHeight: 22 },
-  muted: { fontSize: font.small, color: colors.textMuted },
-  topPanel: { position: 'absolute', top: spacing.md, left: spacing.md, right: spacing.md, alignItems: 'center' },
-  topTitle: { color: '#fff', fontSize: font.large, fontWeight: '700' },
-  progress: { color: '#fff', fontSize: font.body, marginTop: spacing.xs },
-  bottomPanel: { position: 'absolute', bottom: spacing.lg, left: spacing.md, right: spacing.md, gap: spacing.sm },
-  instruction: {
-    color: '#fff',
-    fontSize: font.title,
-    fontWeight: '700',
-    textAlign: 'center',
-    backgroundColor: colors.overlay,
-    borderRadius: radius.md,
-    padding: spacing.md,
+  challengeRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  challengeText: { flex: 1, gap: 2 },
+  countdown: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.sm + 2,
+    paddingVertical: spacing.xs,
+    borderRadius: radius.pill,
+    backgroundColor: colors.primarySoft,
   },
-  instructionFail: { color: '#FCA5A5' },
-  cancelBtn: { backgroundColor: 'rgba(255,255,255,0.9)' },
-  resultContent: { flexGrow: 1, justifyContent: 'center' },
-  resultCard: { alignItems: 'flex-start', gap: spacing.md, padding: spacing.lg },
-  resultTitle: { fontSize: font.hero, fontWeight: '800' },
+  tabular: { fontVariant: ['tabular-nums'] },
+  dots: { flexDirection: 'row', gap: spacing.xs + 2, alignItems: 'center' },
+  dot: { width: 8, height: 8, borderRadius: radius.pill },
+  dotCurrent: { width: 24 },
+  details: { gap: 0, paddingVertical: spacing.xs },
 });

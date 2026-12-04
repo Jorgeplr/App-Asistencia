@@ -14,6 +14,7 @@ export class ApiError extends Error {
     this.details = details;
   }
 
+  /** Solo fallos de transporte (sin conexión, timeout). Un error del propio cliente no cuenta. */
   get isNetwork(): boolean {
     return this.status === 0;
   }
@@ -60,26 +61,27 @@ export interface ApiClient {
   refresh(): Promise<boolean>;
 }
 
-/** Archivo para multipart al estilo React Native. */
-export interface MultipartFile {
-  uri: string;
-  name: string;
-  type: string;
-}
-
-export function jpegPart(uri: string, name: string): MultipartFile {
-  return { uri, name, type: 'image/jpeg' };
-}
-
-/** Añade un archivo a un FormData de React Native (`{ uri, name, type }`). */
-export function appendFile(form: FormData, field: string, file: MultipartFile): void {
-  // RN acepta este objeto en FormData; el tipo DOM no lo modela.
-  form.append(field, file as unknown as Blob);
-}
-
 const DEFAULT_TIMEOUT_MS = 20_000;
 
+/**
+ * Status para errores del propio cliente: la petición no llegó a enviarse por un fallo local
+ * (p. ej. FormData no serializable, foto inexistente). No es red: no se reintenta ni se encola.
+ */
+export const CLIENT_ERROR_STATUS = -1;
+
 const NETWORK_MESSAGE = 'No se pudo conectar con el servidor. Revisa tu conexión.';
+const BUILD_MESSAGE =
+  'No se pudo preparar el envío desde el teléfono. Cierra y vuelve a abrir la app; si continúa, avisa a soporte.';
+
+/**
+ * ¿Es un fallo de transporte? expo/fetch lanza FetchError ("fetch failed: …") y el fetch de
+ * React Native lanza TypeError("Network request failed"). Cualquier otro error se produjo
+ * antes de tocar la red (al serializar el cuerpo) y no debe mostrarse como "sin conexión".
+ */
+function isTransportFailure(e: unknown): boolean {
+  if (!(e instanceof Error)) return false;
+  return /^fetch failed/i.test(e.message) || /network request failed/i.test(e.message);
+}
 const TIMEOUT_MESSAGE = 'El servidor tardó demasiado en responder.';
 
 function buildUrl(base: string, path: string, query?: RequestOptions['query']): string {
@@ -125,9 +127,10 @@ export function createApiClient(deps: ApiClientDeps): ApiClient {
       return await deps.fetch(url, { ...init, signal: controller.signal });
     } catch (e) {
       if (controller.signal.aborted) throw new ApiError(0, 'timeout', TIMEOUT_MESSAGE);
-      throw new ApiError(0, 'network_error', NETWORK_MESSAGE, {
-        cause: e instanceof Error ? e.message : String(e),
-      });
+      const cause = e instanceof Error ? e.message : String(e);
+      if (isTransportFailure(e)) throw new ApiError(0, 'network_error', NETWORK_MESSAGE, { cause });
+      if (__DEV__) console.warn('[api] la petición no pudo armarse:', e);
+      throw new ApiError(CLIENT_ERROR_STATUS, 'request_build_failed', BUILD_MESSAGE, { cause });
     } finally {
       clearTimeout(timer);
     }

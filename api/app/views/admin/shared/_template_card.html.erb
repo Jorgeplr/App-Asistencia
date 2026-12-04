@@ -1,0 +1,17 @@
+<%# Foto de plantilla facial con métricas legibles. locals: template %>
+<figure>
+  <% if template.photo.attached? %>
+    <%= image_tag admin_face_template_photo_path(template), alt: "#{pose_label(template.pose)} de #{template.employee.full_name}", loading: "lazy" %>
+  <% end %>
+  <figcaption>
+    <span class="pose"><%= pose_label(template.pose) %> <%= template_status_tag(template.status) %></span>
+    <span class="metrics">
+      <span>Detección del rostro</span><b><%= percent(template.det_score) %></b>
+      <span>Riesgo de foto/pantalla</span><b><%= spoof_risk(template.spoof_score) %></b>
+    </span>
+    <% issues = quality_issues(template) %>
+    <% if issues.any? %>
+      <span class="issue">Calidad: <%= issues.join(", ") %></span>
+    <% end %>
+  </figcaption>
+</figure>

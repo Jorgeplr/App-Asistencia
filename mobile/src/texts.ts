@@ -21,6 +21,8 @@ export const REJECTION_REASON_TEXT: Record<RejectionReason, string> = {
     'Se detectó una ubicación simulada (GPS falso). Desactiva cualquier app de ubicación simulada e inténtalo de nuevo.',
   liveness_failed:
     'No se superó la prueba de vida. Sigue las instrucciones en pantalla (parpadear, girar, sonreír).',
+  biometric_failed:
+    'No se confirmó tu huella en el celular. Vuelve a intentarlo con el dedo limpio y seco.',
   outside_geofence: 'Estás fuera del área permitida de tu sede.',
   no_face: 'No se encontró un rostro en la foto. Asegúrate de tener buena luz y mirar a la cámara.',
   multiple_faces: 'Aparece más de un rostro en la foto. Solo debes aparecer tú.',
@@ -59,6 +61,7 @@ export const ERROR_CODE_TEXT: Record<string, string> = {
   network_error: 'No se pudo conectar con el servidor. Revisa tu conexión.',
   timeout: 'El servidor tardó demasiado en responder.',
   photo_missing: 'La foto de la marcación ya no existe en el teléfono.',
+  invalid_current_password: 'La contraseña actual no es correcta.',
 };
 
 /** Motivos por pose devueltos en `details` de `422 enrollment_failed`. */
@@ -119,4 +122,50 @@ export function isoWithOffset(date: Date): string {
 export function ymd(date: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+const WEEKDAYS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+const MONTHS = [
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
+];
+
+function capitalize(s: string): string {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/** "Viernes, 4 de diciembre" (sin depender de Intl). */
+export function formatLongDate(date: Date): string {
+  return capitalize(`${WEEKDAYS[date.getDay()]}, ${date.getDate()} de ${MONTHS[date.getMonth()]}`);
+}
+
+/** Encabezado de día para listas: "Hoy", "Ayer" o la fecha larga (con año si no es el actual). */
+export function dayLabel(iso: string, now: Date = new Date()): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  const today = ymd(now);
+  const yesterday = ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+  const key = ymd(d);
+  if (key === today) return 'Hoy';
+  if (key === yesterday) return 'Ayer';
+  const long = formatLongDate(d);
+  return d.getFullYear() === now.getFullYear() ? long : `${long} de ${d.getFullYear()}`;
+}
+
+/** Saludo según la hora local. */
+export function greeting(date: Date = new Date()): string {
+  const h = date.getHours();
+  if (h < 12) return 'Buenos días';
+  if (h < 19) return 'Buenas tardes';
+  return 'Buenas noches';
 }

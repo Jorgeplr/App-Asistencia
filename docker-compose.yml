@@ -16,7 +16,9 @@ services:
       timeout: 5s
       retries: 10
 
+  # Solo para ATTENDANCE_METHOD=face: docker compose --profile face up -d
   face-service:
+    profiles: ["face"]
     build:
       context: ./face-service
     restart: unless-stopped
@@ -38,10 +40,10 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-      face-service:
-        condition: service_started
     environment:
       RAILS_ENV: production
+      # fingerprint (huella del celular, por defecto) | face (reconocimiento facial + face-service)
+      ATTENDANCE_METHOD: ${ATTENDANCE_METHOD:-fingerprint}
       SECRET_KEY_BASE: ${SECRET_KEY_BASE}
       JWT_SECRET: ${JWT_SECRET}
       INTERNAL_API_KEY: ${INTERNAL_API_KEY}

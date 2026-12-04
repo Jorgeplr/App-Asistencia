@@ -1,23 +1,57 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
+import type { AttendanceKind } from '@/api/types';
 import { useAuthStore } from '@/auth/store';
 import { useMe } from '@/auth/useMe';
+import { AppText, type TextTone } from '@/components/AppText';
+import { Avatar } from '@/components/Avatar';
 import { Button } from '@/components/Button';
 import { Card, Notice } from '@/components/Card';
+import { Icon, type IconName } from '@/components/Icon';
+import { IconTile } from '@/components/IconTile';
+import { InfoRow } from '@/components/InfoRow';
+import { enterUp } from '@/components/motion';
 import { Screen } from '@/components/Screen';
-import { StatusChip } from '@/components/StatusChip';
+import { STATUS_VISUAL, StatusChip } from '@/components/StatusChip';
 import { effectiveNextKind } from '@/offline/nextKind';
 import { useQueueStore } from '@/offline/store';
-import { formatDateTime, KIND_LABEL, rejectionText } from '@/texts';
-import { colors, font, radius, spacing } from '@/theme';
+import { formatDateTime, formatLongDate, greeting, KIND_LABEL, rejectionText } from '@/texts';
+import { colors, elevation, radius, spacing, type Tone } from '@/theme';
 
-function greeting(date = new Date()): string {
-  const h = date.getHours();
-  if (h < 12) return 'Buenos días';
-  if (h < 19) return 'Buenas tardes';
-  return 'Buenas noches';
+const KIND_ICON: Record<AttendanceKind, IconName> = {
+  check_in: 'log-in-outline',
+  check_out: 'log-out-outline',
+};
+
+const TONE_TEXT: Record<Tone, TextTone> = {
+  primary: 'primary',
+  success: 'success',
+  warning: 'warning',
+  danger: 'danger',
+  neutral: 'muted',
+};
+
+/** Hora actual; re-renderiza solo cuando cambia el minuto. */
+function useMinuteClock(): Date {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => {
+      const next = new Date();
+      setNow((prev) =>
+        prev.getMinutes() === next.getMinutes() && prev.getHours() === next.getHours() ? prev : next,
+      );
+    }, 1000);
+    return () => clearInterval(id);
+  }, []);
+  return now;
+}
+
+function hhmm(d: Date): string {
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
 export default function HomeScreen() {
@@ -25,8 +59,10 @@ export default function HomeScreen() {
   const meQuery = useMe();
   const queryClient = useQueryClient();
   const { items, queued, failed, syncing, sync } = useQueueStore();
+  const now = useMinuteClock();
 
   if (!employee) return null;
+  const fingerprint = employee.attendance_method === 'fingerprint';
 
   const last = employee.last_attendance;
   const nextKind = effectiveNextKind(employee.next_kind, last, items);
@@ -40,106 +76,150 @@ export default function HomeScreen() {
     }
   }
 
+  const reason = last && !lastQueued ? rejectionText(last.rejection_reason) : null;
+
   return (
     <Screen
       edges={['top']}
       refreshing={meQuery.isRefetching}
       onRefresh={() => void meQuery.refetch()}
     >
-      <View style={styles.header}>
-        <Text style={styles.greeting}>{greeting()},</Text>
-        <Text style={styles.name} accessibilityRole="header">
-          {employee.first_name}
-        </Text>
-        <Text style={styles.site}>
-          {employee.site ? `Sede: ${employee.site.name}` : 'Sin sede asignada'}
-        </Text>
-      </View>
-
-      <Card>
-        <Text style={styles.cardTitle}>Última marcación</Text>
-        {lastQueued ? (
-          <View style={styles.lastRow}>
-            <Text style={styles.lastText}>
-              {KIND_LABEL[lastQueued.kind]} · {formatDateTime(lastQueued.captured_at)}
-            </Text>
-            <StatusChip status="queued" />
+      <Animated.View entering={enterUp(0)} style={styles.hero}>
+        <View style={styles.heroTop}>
+          <Avatar firstName={employee.first_name} lastName={employee.last_name} size={52} onDark />
+          <View style={styles.heroNames}>
+            <AppText variant="headline" tone="onPrimary" numberOfLines={1}>
+              {greeting(now)}, {employee.first_name}
+            </AppText>
+            <AppText variant="caption" tone="onPrimaryMuted">
+              {formatLongDate(now)}
+            </AppText>
           </View>
-        ) : last ? (
-          <>
-            <View style={styles.lastRow}>
-              <Text style={styles.lastText}>
-                {KIND_LABEL[last.kind]} · {formatDateTime(last.captured_at)}
-              </Text>
-              <StatusChip status={last.status} />
-            </View>
-            {last.rejection_reason ? (
-              <Text style={styles.reason}>{rejectionText(last.rejection_reason)}</Text>
-            ) : null}
-          </>
-        ) : (
-          <Text style={styles.lastText}>Aún no tienes marcaciones.</Text>
-        )}
-      </Card>
+        </View>
 
-      <Button
-        large
-        title={nextKind === 'check_in' ? 'Marcar entrada' : 'Marcar salida'}
-        onPress={() => router.push({ pathname: '/mark', params: { kind: nextKind } })}
-        accessibilityHint="Abre la cámara para verificar tu rostro y ubicación"
-        style={styles.markBtn}
-      />
+        <AppText
+          variant="clock"
+          tone="onPrimary"
+          accessibilityRole="text"
+          accessibilityLabel={`Hora actual ${hhmm(now)}`}
+        >
+          {hhmm(now)}
+        </AppText>
+
+        <View style={styles.sitePill}>
+          <Icon name="location-outline" size="sm" color={colors.onPrimaryMuted} />
+          <AppText variant="label" tone="onPrimary" numberOfLines={1} style={styles.siteText}>
+            {employee.site ? employee.site.name : 'Sin sede asignada'}
+          </AppText>
+        </View>
+      </Animated.View>
+
+      <Animated.View entering={enterUp(1)}>
+        <Button
+          size="hero"
+          title={nextKind === 'check_in' ? 'Marcar entrada' : 'Marcar salida'}
+          subtitle={fingerprint ? 'Huella y ubicación' : 'Verificación facial y ubicación'}
+          icon={nextKind === 'check_in' ? 'log-in-outline' : 'log-out-outline'}
+          onPress={() => router.push({ pathname: '/mark', params: { kind: nextKind } })}
+          accessibilityHint={
+            fingerprint
+              ? 'Verifica tu ubicación y pide tu huella para registrar la marcación'
+              : 'Abre la cámara para verificar tu rostro y ubicación'
+          }
+          style={styles.markBtn}
+        />
+      </Animated.View>
 
       {queued > 0 ? (
-        <View style={styles.pending}>
-          <View style={styles.badge}>
-            <Text style={styles.badgeText}>{queued}</Text>
-          </View>
-          <Text style={styles.pendingText}>
-            {queued === 1
-              ? 'Marcación guardada sin conexión'
-              : 'Marcaciones guardadas sin conexión'}
-          </Text>
-          <Button title="Sincronizar" variant="secondary" onPress={() => void onSync()} loading={syncing} />
-        </View>
+        <Notice
+          tone="warning"
+          icon="cloud-upload-outline"
+          title={queued === 1 ? '1 marcación por enviar' : `${queued} marcaciones por enviar`}
+          text={
+            queued === 1
+              ? 'Marcación guardada sin conexión. Se enviará automáticamente al reconectar.'
+              : 'Marcaciones guardadas sin conexión. Se enviarán automáticamente al reconectar.'
+          }
+          action={{
+            label: 'Sincronizar ahora',
+            icon: 'sync-outline',
+            onPress: () => void onSync(),
+            loading: syncing,
+          }}
+        />
       ) : null}
       {failed > 0 ? (
         <Notice
           tone="danger"
+          icon="cloud-offline-outline"
           text={`${failed === 1 ? 'Una marcación no pudo enviarse' : `${failed} marcaciones no pudieron enviarse`}. Revisa el Historial.`}
         />
       ) : null}
+
+      <Animated.View entering={enterUp(2)}>
+        <Card>
+          <AppText variant="overline" tone="muted">
+            Última marcación
+          </AppText>
+          {lastQueued ? (
+            <InfoRow
+              icon={KIND_ICON[lastQueued.kind]}
+              tone="neutral"
+              label={KIND_LABEL[lastQueued.kind]}
+              value={formatDateTime(lastQueued.captured_at)}
+              trailing={<StatusChip status="queued" />}
+            />
+          ) : last ? (
+            <>
+              <InfoRow
+                icon={KIND_ICON[last.kind]}
+                label={KIND_LABEL[last.kind]}
+                value={formatDateTime(last.captured_at)}
+                trailing={<StatusChip status={last.status} />}
+              />
+              {reason ? (
+                <AppText variant="caption" tone={TONE_TEXT[STATUS_VISUAL[last.status].tone]}>
+                  {reason}
+                </AppText>
+              ) : null}
+            </>
+          ) : (
+            <View style={styles.emptyRow}>
+              <IconTile name="calendar-outline" tone="neutral" size="sm" />
+              <AppText variant="body" tone="muted" style={styles.flex}>
+                Aún no tienes marcaciones.
+              </AppText>
+            </View>
+          )}
+        </Card>
+      </Animated.View>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { gap: 2, marginBottom: spacing.sm },
-  greeting: { fontSize: font.large, color: colors.textMuted },
-  name: { fontSize: font.hero, fontWeight: '800', color: colors.text },
-  site: { fontSize: font.body, color: colors.textMuted },
-  cardTitle: { fontSize: font.small, fontWeight: '700', color: colors.textMuted, textTransform: 'uppercase' },
-  lastRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
-  lastText: { fontSize: font.large, color: colors.text, flexShrink: 1 },
-  reason: { fontSize: font.body, color: colors.danger },
-  markBtn: { marginTop: spacing.md },
-  pending: {
+  flex: { flex: 1 },
+  hero: {
+    backgroundColor: colors.primaryDeep,
+    borderRadius: radius.xl,
+    padding: spacing.lg,
+    gap: spacing.md,
+    ...elevation.raised,
+  },
+  heroTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  heroNames: { flex: 1, gap: 2 },
+  sitePill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.sm,
-    backgroundColor: colors.warningBg,
-    borderRadius: radius.md,
-    padding: spacing.md,
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
+    gap: spacing.xs + 2,
+    paddingHorizontal: spacing.sm + 4,
+    paddingVertical: spacing.xs + 2,
+    borderRadius: radius.pill,
+    backgroundColor: colors.onPrimarySoft,
   },
-  badge: {
-    minWidth: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: colors.warning,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 6,
-  },
-  badgeText: { color: '#fff', fontWeight: '800' },
-  pendingText: { flex: 1, fontSize: font.body, color: colors.warning, fontWeight: '600' },
+  siteText: { flexShrink: 1 },
+  markBtn: { ...elevation.raised },
+  emptyRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 48 },
 });

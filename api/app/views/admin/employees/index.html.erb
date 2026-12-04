@@ -15,14 +15,22 @@
 
 <% if @employees.any? %>
   <table>
-    <tr><th>Código</th><th>Nombre</th><th>Correo</th><th>Sede</th><th>Rostro</th><th>Activo</th><th></th></tr>
+    <tr><th>Código</th><th>Nombre</th><th>Correo</th><th>Sede</th><th><%= face_mode? ? "Rostro" : "Celular" %></th><th>Activo</th><th></th></tr>
     <% @employees.each do |employee| %>
       <tr>
         <td><%= employee.code %></td>
         <td><%= link_to employee.full_name, admin_employee_path(employee) %></td>
         <td><%= employee.email %></td>
         <td><%= employee.site.name %></td>
-        <td><%= face_status_tag(employee.face_status) %></td>
+        <td>
+          <% if face_mode? %>
+            <%= face_status_tag(employee.face_status) %>
+          <% elsif (device = employee.devices.find { |d| d.revoked_at.nil? }) %>
+            <span class="tag face-approved">Vinculado</span> <span class="muted"><%= device.model %></span>
+          <% else %>
+            <span class="tag face-none">Sin vincular</span>
+          <% end %>
+        </td>
         <td><%= yes_no(employee.active) %></td>
         <td><%= link_to "Editar", edit_admin_employee_path(employee) %></td>
       </tr>

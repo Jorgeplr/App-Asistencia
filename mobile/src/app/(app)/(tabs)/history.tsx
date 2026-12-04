@@ -1,18 +1,45 @@
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
-import { Alert, FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, RefreshControl, SectionList, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { listAttendance } from '@/api/endpoints';
 import type { AttendanceKind, AttendanceRecord } from '@/api/types';
+import { AppText, type TextTone } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { Notice } from '@/components/Card';
-import { StatusChip, type ChipStatus } from '@/components/StatusChip';
+import { EmptyState } from '@/components/EmptyState';
+import { Icon, type IconName } from '@/components/Icon';
+import { IconTile } from '@/components/IconTile';
+import { ScreenHeader } from '@/components/ScreenHeader';
+import { STATUS_VISUAL, StatusChip, type ChipStatus } from '@/components/StatusChip';
 import { useQueueStore } from '@/offline/store';
-import { errorMessage, formatDateTime, KIND_LABEL, rejectionText, storedErrorText, ymd } from '@/texts';
-import { colors, font, radius, spacing } from '@/theme';
+import {
+  dayLabel,
+  errorMessage,
+  formatDateTime,
+  formatTime,
+  KIND_LABEL,
+  rejectionText,
+  storedErrorText,
+  ymd,
+} from '@/texts';
+import { colors, radius, spacing, type Tone } from '@/theme';
 
 const HISTORY_DAYS = 31;
+
+const KIND_ICON: Record<AttendanceKind, IconName> = {
+  check_in: 'log-in-outline',
+  check_out: 'log-out-outline',
+};
+
+const TONE_TEXT: Record<Tone, TextTone> = {
+  primary: 'primary',
+  success: 'success',
+  warning: 'warning',
+  danger: 'danger',
+  neutral: 'muted',
+};
 
 interface Row {
   key: string;
@@ -22,6 +49,14 @@ interface Row {
   detail: string | null;
   offline: boolean;
   localUuid: string | null;
+}
+
+interface Section {
+  key: string;
+  title: string;
+  /** Sección de marcaciones aún en el teléfono. */
+  local: boolean;
+  data: Row[];
 }
 
 function fromRecord(r: AttendanceRecord): Row {
@@ -36,6 +71,8 @@ function fromRecord(r: AttendanceRecord): Row {
   };
 }
 
+const byNewest = (a: Row, b: Row) => new Date(b.captured_at).getTime() - new Date(a.captured_at).getTime();
+
 export default function HistoryScreen() {
   const { items, discard } = useQueueStore();
   const range = useMemo(() => {
@@ -49,7 +86,7 @@ export default function HistoryScreen() {
     queryFn: () => listAttendance(range.from, range.to),
   });
 
-  const rows: Row[] = useMemo(() => {
+  const sections: Section[] = useMemo(() => {
     const serverUuids = new Set((query.data ?? []).map((r) => r.client_uuid));
     const local: Row[] = items
       .filter((i) => !serverUuids.has(i.client_uuid))
@@ -67,10 +104,20 @@ export default function HistoryScreen() {
         offline: true,
         localUuid: i.client_uuid,
       }));
-    const all = [...local, ...(query.data ?? []).map(fromRecord)];
-    return all.sort(
-      (a, b) => new Date(b.captured_at).getTime() - new Date(a.captured_at).getTime(),
-    );
+
+    const out: Section[] = [];
+    if (local.length > 0) {
+      out.push({ key: 'local', title: 'Por enviar', local: true, data: local.sort(byNewest) });
+    }
+    const server = (query.data ?? []).map(fromRecord).sort(byNewest);
+    const now = new Date();
+    for (const row of server) {
+      const key = ymd(new Date(row.captured_at));
+      const lastSection = out[out.length - 1];
+      if (lastSection && !lastSection.local && lastSection.key === key) lastSection.data.push(row);
+      else out.push({ key, title: dayLabel(row.captured_at, now), local: false, data: [row] });
+    }
+    return out;
   }, [items, query.data]);
 
   function confirmDiscard(uuid: string) {
@@ -86,48 +133,111 @@ export default function HistoryScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <FlatList
-        data={rows}
+      <SectionList
+        sections={sections}
         keyExtractor={(r) => r.key}
         contentContainerStyle={styles.list}
+        showsVerticalScrollIndicator={false}
+        stickySectionHeadersEnabled={false}
         refreshControl={
-          <RefreshControl refreshing={query.isRefetching} onRefresh={() => void query.refetch()} />
+          <RefreshControl
+            refreshing={query.isRefetching}
+            onRefresh={() => void query.refetch()}
+            tintColor={colors.primary}
+            colors={[colors.primary]}
+          />
         }
         ListHeaderComponent={
-          <View style={styles.headerBox}>
-            <Text style={styles.title} accessibilityRole="header">
-              Historial
-            </Text>
-            <Text style={styles.sub}>Últimos {HISTORY_DAYS} días</Text>
-            {query.error ? <Notice tone="warning" text={`${errorMessage(query.error)} Se muestran solo las marcaciones guardadas en el teléfono.`} /> : null}
-          </View>
-        }
-        ListEmptyComponent={
-          query.isLoading ? undefined : <Text style={styles.empty}>No hay marcaciones en este periodo.</Text>
-        }
-        renderItem={({ item }) => (
-          <View style={styles.item}>
-            <View style={styles.itemTop}>
-              <View style={styles.flex}>
-                <Text style={styles.kind}>{KIND_LABEL[item.kind]}</Text>
-                <Text style={styles.date}>
-                  {formatDateTime(item.captured_at)}
-                  {item.offline ? ' · sin conexión' : ''}
-                </Text>
-              </View>
-              <StatusChip status={item.chip} />
-            </View>
-            {item.detail ? <Text style={styles.detail}>{item.detail}</Text> : null}
-            {item.chip === 'failed_local' && item.localUuid ? (
-              <Button
-                title="Descartar"
-                variant="ghost"
-                onPress={() => confirmDiscard(item.localUuid!)}
-                style={styles.discard}
+          <View style={styles.header}>
+            <ScreenHeader title="Historial" subtitle={`Tus marcaciones de los últimos ${HISTORY_DAYS} días`} />
+            {query.error ? (
+              <Notice
+                tone="warning"
+                icon="cloud-offline-outline"
+                text={`${errorMessage(query.error)} Se muestran solo las marcaciones guardadas en el teléfono.`}
               />
             ) : null}
           </View>
+        }
+        ListEmptyComponent={
+          query.isLoading ? (
+            <ActivityIndicator color={colors.primary} style={styles.loading} />
+          ) : (
+            <EmptyState
+              icon="calendar-outline"
+              tone="neutral"
+              title="Sin marcaciones"
+              text="No hay marcaciones en este periodo."
+            />
+          )
+        }
+        renderSectionHeader={({ section }) => (
+          <View style={[styles.sectionHeader, section.local && styles.localHeader]}>
+            {section.local ? (
+              <Icon name="cloud-upload-outline" size="sm" color={colors.textMuted} />
+            ) : null}
+            <AppText variant="overline" tone="muted" accessibilityRole="header">
+              {section.title}
+            </AppText>
+          </View>
         )}
+        renderItem={({ item, index, section }) => {
+          const first = index === 0;
+          const lastItem = index === section.data.length - 1;
+          const visual = STATUS_VISUAL[item.chip];
+          // Las pendientes pueden ser de días distintos: se muestra fecha y hora.
+          const when = section.local ? formatDateTime(item.captured_at) : formatTime(item.captured_at);
+          return (
+            <View
+              style={[
+                styles.item,
+                first && styles.itemFirst,
+                lastItem && styles.itemLast,
+                !first && styles.itemDivider,
+              ]}
+            >
+              <View
+                style={styles.itemTop}
+                accessible
+                accessibilityLabel={`${KIND_LABEL[item.kind]}, ${when}${
+                  item.offline ? ', sin conexión' : ''
+                }. Estado: ${visual.label}.${item.detail ? ` ${item.detail}` : ''}`}
+              >
+                <IconTile
+                  name={KIND_ICON[item.kind]}
+                  tone={section.local ? 'neutral' : 'primary'}
+                  size="md"
+                />
+                <View style={styles.flex}>
+                  <AppText variant="bodyStrong">{KIND_LABEL[item.kind]}</AppText>
+                  <AppText variant="caption" tone="muted" style={styles.time}>
+                    {when}
+                    {item.offline ? ' · sin conexión' : ''}
+                  </AppText>
+                </View>
+                <StatusChip status={item.chip} />
+              </View>
+              {item.detail ? (
+                <AppText
+                  variant="caption"
+                  tone={section.local && item.chip === 'queued' ? 'muted' : TONE_TEXT[visual.tone]}
+                  style={styles.detail}
+                >
+                  {item.detail}
+                </AppText>
+              ) : null}
+              {item.chip === 'failed_local' && item.localUuid ? (
+                <Button
+                  title="Descartar"
+                  icon="trash-outline"
+                  variant="ghost"
+                  onPress={() => confirmDiscard(item.localUuid!)}
+                  style={styles.discard}
+                />
+              ) : null}
+            </View>
+          );
+        }}
       />
     </SafeAreaView>
   );
@@ -136,22 +246,39 @@ export default function HistoryScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   flex: { flex: 1 },
-  list: { padding: spacing.lg, gap: spacing.sm },
-  headerBox: { gap: spacing.xs, marginBottom: spacing.sm },
-  title: { fontSize: font.hero, fontWeight: '700', color: colors.text },
-  sub: { fontSize: font.body, color: colors.textMuted },
-  empty: { fontSize: font.body, color: colors.textMuted, textAlign: 'center', marginTop: spacing.xl },
+  list: { paddingHorizontal: spacing.lg, paddingTop: spacing.md, paddingBottom: spacing.xl },
+  header: { gap: spacing.md, marginBottom: spacing.sm },
+  loading: { marginTop: spacing.xl },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs + 2,
+    paddingTop: spacing.lg,
+    paddingBottom: spacing.sm,
+  },
+  localHeader: { paddingTop: spacing.md },
   item: {
     backgroundColor: colors.surface,
-    borderRadius: radius.md,
-    padding: spacing.md,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm + 4,
     gap: spacing.xs,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderLeftWidth: StyleSheet.hairlineWidth,
+    borderRightWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
   },
-  itemTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  kind: { fontSize: font.large, fontWeight: '700', color: colors.text },
-  date: { fontSize: font.body, color: colors.textMuted },
-  detail: { fontSize: font.body, color: colors.text },
+  itemFirst: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopLeftRadius: radius.lg,
+    borderTopRightRadius: radius.lg,
+  },
+  itemLast: {
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomLeftRadius: radius.lg,
+    borderBottomRightRadius: radius.lg,
+  },
+  itemDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  itemTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 48 },
+  time: { fontVariant: ['tabular-nums'] },
+  detail: { marginLeft: 44 + spacing.md },
   discard: { alignSelf: 'flex-end' },
 });

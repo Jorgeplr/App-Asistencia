@@ -3,7 +3,7 @@ module Admin
     before_action :set_employee, except: :index
 
     def index
-      @pagy, @employees = pagy(Employee.face_pending.includes(:site).order(:updated_at))
+      @pagy, @employees = pagy(Employee.face_pending.includes(:site, face_templates: { photo_attachment: :blob }).order(:updated_at))
     end
 
     def show
@@ -14,14 +14,14 @@ module Admin
     def approve
       templates = @employee.face_templates.pending
       if templates.empty?
-        return redirect_to admin_enrollment_path(@employee), alert: "No hay fotos pendientes para aprobar."
+        return redirect_after_review(alert: "No hay fotos pendientes para aprobar.")
       end
 
       Employee.transaction do
         templates.update_all(status: "approved", reviewed_by_id: current_admin.id, reviewed_at: Time.current, updated_at: Time.current)
         @employee.update!(face_status: "approved")
       end
-      redirect_to admin_enrollments_path, notice: "Enrolamiento de #{@employee.full_name} aprobado."
+      redirect_after_review(notice: "Rostro de #{@employee.full_name} aprobado. Ya puede marcar asistencia.")
     end
 
     def reject
@@ -30,10 +30,16 @@ module Admin
                  .update_all(status: "rejected", reviewed_by_id: current_admin.id, reviewed_at: Time.current, updated_at: Time.current)
         @employee.update!(face_status: "rejected")
       end
-      redirect_to admin_enrollments_path, notice: "Enrolamiento de #{@employee.full_name} rechazado. Deberá tomarse las fotos otra vez."
+      redirect_after_review(notice: "Fotos de #{@employee.full_name} rechazadas. La app le pedirá tomarlas de nuevo.")
     end
 
     private
+
+    # Desde la ficha del empleado se vuelve a ella; desde la cola, a la siguiente revisión.
+    def redirect_after_review(flash_opts)
+      target = params[:from] == "employee" ? admin_employee_path(@employee) : admin_enrollments_path
+      redirect_to target, flash_opts
+    end
 
     def set_employee
       @employee = Employee.find(params[:id])

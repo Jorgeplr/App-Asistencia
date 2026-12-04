@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_04_100800) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_04_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -74,6 +74,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_04_100800) do
     t.datetime "reviewed_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.string "verification_method", default: "face", null: false
+    t.jsonb "biometric", default: {}, null: false
     t.index ["device_id"], name: "index_attendance_records_on_device_id"
     t.index ["employee_id", "captured_at"], name: "index_attendance_records_on_employee_id_and_captured_at"
     t.index ["employee_id", "client_uuid"], name: "index_attendance_records_on_employee_id_and_client_uuid", unique: true

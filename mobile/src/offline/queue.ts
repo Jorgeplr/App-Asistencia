@@ -5,8 +5,10 @@
 import { ApiError } from '@/api/client';
 import type {
   AttendanceKind,
+  AttendanceMethod,
   AttendancePayload,
   AttendanceRecord,
+  BiometricResult,
   LivenessResult,
 } from '@/api/types';
 
@@ -22,8 +24,13 @@ export interface PendingMarkRow {
   accuracy_m: number;
   /** 0/1 en SQLite. */
   mocked_location: number;
+  /** JSON de `LivenessResult`, o `'null'` si se marcó con huella. */
   liveness_json: string;
-  /** Nombre del archivo dentro del directorio de fotos pendientes (relativo, no URI absoluta). */
+  /** `fingerprint` | `face`. Filas anteriores a esta columna: `face`. */
+  method: AttendanceMethod;
+  /** JSON de `BiometricResult` (solo huella). */
+  biometric_json: string | null;
+  /** Nombre del archivo dentro del directorio de fotos pendientes (relativo); `''` si no hay foto. */
   photo_path: string;
   attempts: number;
   last_error: string | null;
@@ -88,6 +95,15 @@ export function backoffMs(attempts: number): number {
   return Math.min(BACKOFF_MAX_MS, BACKOFF_BASE_MS * 2 ** Math.max(0, attempts - 1));
 }
 
+function parseJson<T>(raw: string | null | undefined): T | null {
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as T | null;
+  } catch {
+    return null;
+  }
+}
+
 export function rowToPayload(row: PendingMarkRow, photos: PhotoStorage): AttendancePayload {
   return {
     client_uuid: row.client_uuid,
@@ -97,8 +113,10 @@ export function rowToPayload(row: PendingMarkRow, photos: PhotoStorage): Attenda
     longitude: row.longitude,
     accuracy_m: row.accuracy_m,
     mocked_location: row.mocked_location === 1,
-    liveness: JSON.parse(row.liveness_json) as LivenessResult,
-    photo_uri: photos.resolve(row.photo_path),
+    method: row.method ?? 'face',
+    liveness: parseJson<LivenessResult>(row.liveness_json),
+    biometric: parseJson<BiometricResult>(row.biometric_json),
+    photo_uri: row.photo_path ? photos.resolve(row.photo_path) : null,
   };
 }
 
@@ -123,7 +141,9 @@ export function createOfflineQueue(deps: QueueDeps): OfflineQueue {
   let syncing: Promise<SyncSummary> | null = null;
 
   async function enqueue(payload: AttendancePayload): Promise<PendingMarkRow> {
-    const photo_path = await deps.photos.persist(payload.photo_uri, payload.client_uuid);
+    const photo_path = payload.photo_uri
+      ? await deps.photos.persist(payload.photo_uri, payload.client_uuid)
+      : '';
     const row: PendingMarkRow = {
       client_uuid: payload.client_uuid,
       kind: payload.kind,
@@ -133,6 +153,8 @@ export function createOfflineQueue(deps: QueueDeps): OfflineQueue {
       accuracy_m: payload.accuracy_m,
       mocked_location: payload.mocked_location ? 1 : 0,
       liveness_json: JSON.stringify(payload.liveness),
+      method: payload.method,
+      biometric_json: payload.biometric ? JSON.stringify(payload.biometric) : null,
       photo_path,
       attempts: 0,
       last_error: null,
@@ -147,7 +169,7 @@ export function createOfflineQueue(deps: QueueDeps): OfflineQueue {
   async function discard(clientUuid: string): Promise<void> {
     const row = await deps.repo.get(clientUuid);
     await deps.repo.remove(clientUuid);
-    if (row) await deps.photos.remove(row.photo_path).catch(() => undefined);
+    if (row?.photo_path) await deps.photos.remove(row.photo_path).catch(() => undefined);
   }
 
   async function runSync(options: SyncOptions): Promise<SyncSummary> {
@@ -160,7 +182,7 @@ export function createOfflineQueue(deps: QueueDeps): OfflineQueue {
       const t = now();
       if (!options.force && row.next_attempt_at && new Date(row.next_attempt_at) > t) continue;
 
-      if (!deps.photos.exists(row.photo_path)) {
+      if (row.photo_path && !deps.photos.exists(row.photo_path)) {
         await deps.repo.update(row.client_uuid, {
           status: 'failed',
           last_error: 'photo_missing: La foto de la marcación ya no existe en el teléfono.',
@@ -172,7 +194,7 @@ export function createOfflineQueue(deps: QueueDeps): OfflineQueue {
       try {
         const record = await deps.send(rowToPayload(row, deps.photos));
         await deps.repo.remove(row.client_uuid);
-        await deps.photos.remove(row.photo_path).catch(() => undefined);
+        if (row.photo_path) await deps.photos.remove(row.photo_path).catch(() => undefined);
         summary.sent.push(record);
       } catch (e) {
         const status = e instanceof ApiError ? e.status : 0;

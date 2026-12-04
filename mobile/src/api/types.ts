@@ -1,5 +1,8 @@
 // Tipos del contrato `docs/CONTRATO-API.md` §2 (API móvil Rails /api/v1).
 
+/** Cómo prueba el empleado su identidad al marcar (lo decide el servidor: `ATTENDANCE_METHOD`). */
+export type AttendanceMethod = 'fingerprint' | 'face';
+
 export type FaceStatus = 'none' | 'pending' | 'approved' | 'rejected';
 export type AttendanceKind = 'check_in' | 'check_out';
 export type AttendanceStatus = 'pending' | 'verified' | 'rejected' | 'flagged';
@@ -7,6 +10,7 @@ export type AttendanceStatus = 'pending' | 'verified' | 'rejected' | 'flagged';
 export type RejectionReason =
   | 'mocked_location'
   | 'liveness_failed'
+  | 'biometric_failed'
   | 'outside_geofence'
   | 'no_face'
   | 'multiple_faces'
@@ -25,6 +29,15 @@ export interface LivenessResult {
   duration_ms: number;
 }
 
+export type BiometricType = 'fingerprint' | 'face' | 'iris';
+
+/** Resultado de la biometría del celular (la huella nunca sale del teléfono). */
+export interface BiometricResult {
+  passed: boolean;
+  type: BiometricType | null;
+  security_level: 'strong' | 'weak' | null;
+}
+
 export interface Site {
   id: number;
   name: string;
@@ -38,6 +51,7 @@ export interface AttendanceRecord {
   id: number;
   client_uuid: string;
   kind: AttendanceKind;
+  verification_method?: AttendanceMethod;
   status: AttendanceStatus;
   rejection_reason: RejectionReason | null;
   captured_at: string;
@@ -55,6 +69,8 @@ export interface Employee {
   first_name: string;
   last_name: string;
   email: string | null;
+  /** Ausente en respuestas de servidores anteriores: se asume `face`. */
+  attendance_method?: AttendanceMethod;
   face_status: FaceStatus;
   consent_at: string | null;
   site: Site | null;
@@ -91,7 +107,11 @@ export interface AttendancePayload {
   longitude: number;
   accuracy_m: number;
   mocked_location: boolean;
-  liveness: LivenessResult;
-  /** URI local `file://` del JPEG. */
-  photo_uri: string;
+  method: AttendanceMethod;
+  /** Solo con rostro. */
+  liveness: LivenessResult | null;
+  /** Solo con huella. */
+  biometric: BiometricResult | null;
+  /** URI local `file://` del JPEG (solo con rostro). */
+  photo_uri: string | null;
 }

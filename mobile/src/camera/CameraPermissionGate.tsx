@@ -1,43 +1,66 @@
 import type { ReactNode } from 'react';
-import { Linking, StyleSheet, Text, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { useCameraPermission } from 'react-native-vision-camera';
 
 import { Button } from '@/components/Button';
-import { colors, font, spacing } from '@/theme';
+import { EmptyState } from '@/components/EmptyState';
+import { colors, spacing } from '@/theme';
 
 /** Muestra `children` solo si hay permiso de cámara; si no, pide el permiso. */
 export function CameraPermissionGate({
   children,
   onCancel,
+  safeArea = false,
 }: {
   children: ReactNode;
   onCancel?: () => void;
+  /** Aplica los márgenes seguros (cuando la pantalla que lo contiene no lo hace). */
+  safeArea?: boolean;
 }) {
   const { hasPermission, canRequestPermission, requestPermission } = useCameraPermission();
   if (hasPermission) return <>{children}</>;
+
+  const Container = safeArea ? SafeAreaView : View;
   return (
-    <View style={styles.box}>
-      <Text style={styles.title}>Necesitamos acceso a la cámara</Text>
-      <Text style={styles.text}>
-        La cámara frontal se usa para verificar tu identidad con tu rostro. No se graba video.
-      </Text>
-      {canRequestPermission ? (
-        <Button title="Permitir cámara" onPress={() => void requestPermission()} />
-      ) : (
-        <>
-          <Text style={styles.text}>
-            El permiso fue negado. Ábrelo en Ajustes → Permisos → Cámara.
-          </Text>
-          <Button title="Abrir ajustes" onPress={() => void Linking.openSettings()} />
-        </>
-      )}
-      {onCancel ? <Button title="Cancelar" variant="ghost" onPress={onCancel} /> : null}
-    </View>
+    <Container style={[styles.box, safeArea && styles.padded]}>
+      <View style={styles.body}>
+        <EmptyState
+          icon="camera-outline"
+          title="Necesitamos acceso a la cámara"
+          text={
+            canRequestPermission
+              ? 'La cámara frontal se usa para verificar tu identidad con tu rostro. No se graba video.'
+              : 'La cámara frontal se usa para verificar tu identidad con tu rostro. No se graba video. El permiso fue negado: ábrelo en Ajustes → Permisos → Cámara.'
+          }
+          tone={canRequestPermission ? 'primary' : 'warning'}
+        />
+      </View>
+      <View style={styles.actions}>
+        {canRequestPermission ? (
+          <Button
+            title="Permitir cámara"
+            icon="camera-outline"
+            size="lg"
+            onPress={() => void requestPermission()}
+          />
+        ) : (
+          <Button
+            title="Abrir ajustes"
+            icon="settings-outline"
+            size="lg"
+            onPress={() => void Linking.openSettings()}
+          />
+        )}
+        {onCancel ? <Button title="Cancelar" variant="ghost" onPress={onCancel} /> : null}
+      </View>
+    </Container>
   );
 }
 
 const styles = StyleSheet.create({
-  box: { flex: 1, justifyContent: 'center', padding: spacing.lg, gap: spacing.md },
-  title: { fontSize: font.title, fontWeight: '700', color: colors.text },
-  text: { fontSize: font.body, color: colors.text, lineHeight: 22 },
+  box: { flex: 1, backgroundColor: colors.background },
+  padded: { paddingHorizontal: spacing.lg },
+  body: { flex: 1, justifyContent: 'center' },
+  actions: { gap: spacing.sm, paddingBottom: spacing.md },
 });

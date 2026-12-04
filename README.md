@@ -1,19 +1,29 @@
-# Asistencia — registro de personal con reconocimiento facial
+# Asistencia — registro de personal con huella
 
-Cada empleado marca entrada y salida desde su propio celular. La app prueba que es la persona correcta con reconocimiento facial (se hace en el servidor) y además revisa:
+Cada empleado marca entrada y salida desde su propio celular y confirma su identidad con la **huella** del teléfono. Además se revisa:
 
-- **Liveness:** un reto aleatorio (parpadear, girar la cabeza o sonreír) en la app y un modelo anti-spoof en el servidor, para que una foto o una pantalla no sirvan.
 - **Geocerca:** la ubicación GPS tiene que estar dentro del radio de la sede. Si la ubicación es simulada, se rechaza.
 - **Dispositivo vinculado:** cada empleado puede marcar solo desde un celular. RRHH lo puede restablecer.
-- **Modo offline:** sin internet, la marcación se guarda en una cola. Se sincroniza al volver la red y el servidor la verifica en ese momento.
+- **Modo offline:** sin internet, la marcación se guarda en una cola y se envía al volver la red.
 
-RRHH administra empleados, sedes, enrolamientos y marcaciones desde el panel web `/admin`.
+La huella la valida el propio celular (biometría fuerte, sin alternativa de PIN): nunca se envía ni se guarda en el servidor. Por eso el servidor solo sabe que *alguien con una huella registrada en ese celular* confirmó la marcación; registra únicamente tus propias huellas en el teléfono vinculado.
+
+RRHH administra empleados, sedes y marcaciones desde el panel web `/admin`.
+
+### Método de marcación
+
+| `ATTENDANCE_METHOD` | Cómo se verifica | Servicios |
+|---|---|---|
+| `fingerprint` (por defecto) | Huella del celular vinculado | postgres + api |
+| `face` | Reconocimiento facial en servidor, prueba de vida y anti-spoof; requiere enrolamiento aprobado por RRHH | postgres + api + face-service (`--profile face`) |
+
+Se cambia en `.env` y se reinicia el api; la app lo lee de `GET /api/v1/me`. Las marcaciones guardan el método con que se hicieron.
 
 | Carpeta | Qué es | Stack |
 |---|---|---|
 | `api/` | API móvil `/api/v1` y panel `/admin` | Rails 8, Ruby 3.3.6, Postgres 16, Solid Queue |
-| `face-service/` | Detección, embedding y anti-spoof (interno) | Python 3.12, FastAPI, OpenCV YuNet + SFace, MiniFASNet |
-| `mobile/` | App del empleado | Expo (dev build), expo-router, VisionCamera + ML Kit, Bun |
+| `face-service/` | Solo modo `face`: detección, embedding y anti-spoof (interno) | Python 3.12, FastAPI, OpenCV YuNet + SFace, MiniFASNet |
+| `mobile/` | App del empleado | Expo (dev build), expo-router, expo-local-authentication, VisionCamera + ML Kit (modo `face`), Bun |
 | `docs/` | Contrato entre componentes y política de datos | — |
 
 El contrato completo está en [docs/CONTRATO-API.md](docs/CONTRATO-API.md).
@@ -22,9 +32,12 @@ El contrato completo está en [docs/CONTRATO-API.md](docs/CONTRATO-API.md).
 
 ```bash
 cp .env.example .env          # y genera secretos: openssl rand -hex 64
-docker compose up -d --build  # postgres + face-service + api
-curl localhost:8000/health    # face-service
+docker compose up -d --build  # postgres + api (modo huella)
 curl localhost:3000/up        # Rails
+
+# Solo con ATTENDANCE_METHOD=face:
+docker compose --profile face up -d --build
+curl localhost:8000/health    # face-service
 ```
 
 Abre el panel en http://localhost:3000/admin con `ADMIN_EMAIL` y `ADMIN_PASSWORD` del `.env`.

@@ -13,6 +13,8 @@ CREATE TABLE IF NOT EXISTS pending_marks (
   accuracy_m REAL NOT NULL,
   mocked_location INTEGER NOT NULL DEFAULT 0,
   liveness_json TEXT NOT NULL,
+  method TEXT NOT NULL DEFAULT 'face',
+  biometric_json TEXT,
   photo_path TEXT NOT NULL,
   attempts INTEGER NOT NULL DEFAULT 0,
   last_error TEXT,
@@ -23,6 +25,20 @@ CREATE TABLE IF NOT EXISTS pending_marks (
 CREATE INDEX IF NOT EXISTS idx_pending_marks_status ON pending_marks(status);
 `;
 
+/** Columnas agregadas después de la primera versión: se crean en bases ya instaladas. */
+const ADDED_COLUMNS: { name: string; ddl: string }[] = [
+  { name: 'method', ddl: "ALTER TABLE pending_marks ADD COLUMN method TEXT NOT NULL DEFAULT 'face'" },
+  { name: 'biometric_json', ddl: 'ALTER TABLE pending_marks ADD COLUMN biometric_json TEXT' },
+];
+
+async function migrate(d: SQLite.SQLiteDatabase): Promise<void> {
+  const cols = await d.getAllAsync<{ name: string }>('PRAGMA table_info(pending_marks)');
+  const existing = new Set(cols.map((c) => c.name));
+  for (const col of ADDED_COLUMNS) {
+    if (!existing.has(col.name)) await d.execAsync(col.ddl);
+  }
+}
+
 export function createSqliteRepo(dbName = 'asistencia.db'): PendingRepo {
   let dbPromise: Promise<SQLite.SQLiteDatabase> | null = null;
 
@@ -32,6 +48,7 @@ export function createSqliteRepo(dbName = 'asistencia.db'): PendingRepo {
         const d = await SQLite.openDatabaseAsync(dbName);
         await d.execAsync('PRAGMA journal_mode = WAL;');
         await d.execAsync(CREATE_SQL);
+        await migrate(d);
         return d;
       })();
     }
@@ -48,8 +65,9 @@ export function createSqliteRepo(dbName = 'asistencia.db'): PendingRepo {
       ).runAsync(
         `INSERT OR REPLACE INTO pending_marks
           (client_uuid, kind, captured_at, latitude, longitude, accuracy_m, mocked_location,
-           liveness_json, photo_path, attempts, last_error, created_at, status, next_attempt_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           liveness_json, method, biometric_json, photo_path, attempts, last_error, created_at, status,
+           next_attempt_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           r.client_uuid,
           r.kind,
@@ -59,6 +77,8 @@ export function createSqliteRepo(dbName = 'asistencia.db'): PendingRepo {
           r.accuracy_m,
           r.mocked_location,
           r.liveness_json,
+          r.method,
+          r.biometric_json,
           r.photo_path,
           r.attempts,
           r.last_error,

@@ -1,16 +1,23 @@
+import { Lexend_500Medium, Lexend_600SemiBold, Lexend_700Bold } from '@expo-google-fonts/lexend';
+import {
+  SourceSans3_400Regular,
+  SourceSans3_600SemiBold,
+} from '@expo-google-fonts/source-sans-3';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useFonts } from 'expo-font';
 import { SplashScreen, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { isApiError } from '@/api/client';
 import { useAuthStore } from '@/auth/store';
 import { useMe } from '@/auth/useMe';
 import { Button } from '@/components/Button';
+import { EmptyState } from '@/components/EmptyState';
 import { errorMessage } from '@/texts';
-import { colors, font, spacing } from '@/theme';
+import { colors, spacing } from '@/theme';
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -30,6 +37,15 @@ function makeQueryClient(): QueryClient {
 
 export default function RootLayout() {
   const [queryClient] = useState(makeQueryClient);
+  // Si la carga de fuentes falla, seguimos con la fuente del sistema.
+  const [fontsLoaded, fontError] = useFonts({
+    Lexend_500Medium,
+    Lexend_600SemiBold,
+    Lexend_700Bold,
+    SourceSans3_400Regular,
+    SourceSans3_600SemiBold,
+  });
+  if (!fontsLoaded && !fontError) return null;
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queryClient}>
@@ -63,12 +79,14 @@ function AppNavigator() {
   }
 
   const signedIn = status === 'signedIn' && employee !== null;
-  const consented = signedIn && Boolean(employee.consent_at);
-  const face = employee?.face_status;
+  // Con huella no hay consentimiento facial ni enrolamiento: se entra directo a la app.
+  const fingerprint = signedIn && employee.attendance_method === 'fingerprint';
+  const consented = signedIn && !fingerprint && Boolean(employee.consent_at);
+  const face = fingerprint ? undefined : employee?.face_status;
 
   return (
     <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Protected guard={consented && face === 'approved'}>
+      <Stack.Protected guard={fingerprint || (consented && face === 'approved')}>
         <Stack.Screen name="(app)" />
       </Stack.Protected>
       <Stack.Protected guard={consented && (face === 'pending' || face === 'rejected')}>
@@ -77,7 +95,7 @@ function AppNavigator() {
       <Stack.Protected guard={consented && (face === 'none' || face === 'rejected')}>
         <Stack.Screen name="enroll" />
       </Stack.Protected>
-      <Stack.Protected guard={signedIn && !consented}>
+      <Stack.Protected guard={signedIn && !fingerprint && !consented}>
         <Stack.Screen name="consent" />
       </Stack.Protected>
       <Stack.Protected guard={!signedIn}>
@@ -103,8 +121,13 @@ function BootFallback({
         <ActivityIndicator size="large" color={colors.primary} />
       ) : (
         <>
-          <Text style={styles.bootText}>{errorMessage(error)}</Text>
-          <Button title="Reintentar" onPress={onRetry} />
+          <EmptyState
+            icon="cloud-offline-outline"
+            tone="warning"
+            title="No pudimos cargar tus datos"
+            text={errorMessage(error)}
+          />
+          <Button title="Reintentar" icon="refresh-outline" onPress={onRetry} />
           <Button title="Cerrar sesión" variant="ghost" onPress={() => void clearLocal()} />
         </>
       )}
@@ -121,5 +144,4 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     backgroundColor: colors.background,
   },
-  bootText: { fontSize: font.large, color: colors.text, textAlign: 'center' },
 });

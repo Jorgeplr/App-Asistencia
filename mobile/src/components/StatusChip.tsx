@@ -1,29 +1,37 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import type { AttendanceStatus } from '@/api/types';
 import { STATUS_LABEL } from '@/texts';
-import { colors, font, radius, spacing } from '@/theme';
+import { radius, spacing, tones, type Tone } from '@/theme';
+
+import { AppText } from './AppText';
+import { Icon, type IconName } from './Icon';
 
 export type ChipStatus = AttendanceStatus | 'queued' | 'failed_local';
 
-const CHIP: Record<ChipStatus, { label: string; fg: string; bg: string }> = {
-  verified: { label: STATUS_LABEL.verified, fg: colors.success, bg: colors.successBg },
-  pending: { label: STATUS_LABEL.pending, fg: colors.info, bg: colors.infoBg },
-  flagged: { label: STATUS_LABEL.flagged, fg: colors.warning, bg: colors.warningBg },
-  rejected: { label: STATUS_LABEL.rejected, fg: colors.danger, bg: colors.dangerBg },
-  queued: { label: 'Por enviar', fg: colors.textMuted, bg: colors.neutralBg },
-  failed_local: { label: 'No enviada', fg: colors.danger, bg: colors.dangerBg },
+/** Mapa estado → (texto, icono, tono). Ver design-system/MASTER.md. */
+export const STATUS_VISUAL: Record<ChipStatus, { label: string; icon: IconName; tone: Tone }> = {
+  verified: { label: STATUS_LABEL.verified, icon: 'checkmark-circle-outline', tone: 'success' },
+  pending: { label: STATUS_LABEL.pending, icon: 'time-outline', tone: 'primary' },
+  flagged: { label: STATUS_LABEL.flagged, icon: 'alert-circle-outline', tone: 'warning' },
+  rejected: { label: STATUS_LABEL.rejected, icon: 'close-circle-outline', tone: 'danger' },
+  queued: { label: 'Por enviar', icon: 'cloud-upload-outline', tone: 'neutral' },
+  failed_local: { label: 'No enviada', icon: 'cloud-offline-outline', tone: 'danger' },
 };
 
 export function StatusChip({ status }: { status: ChipStatus }) {
-  const c = CHIP[status];
+  const v = STATUS_VISUAL[status];
+  const t = tones[v.tone];
   return (
     <View
-      style={[styles.chip, { backgroundColor: c.bg }]}
+      style={[styles.chip, { backgroundColor: t.bg }]}
       accessible
-      accessibilityLabel={`Estado: ${c.label}`}
+      accessibilityLabel={`Estado: ${v.label}`}
     >
-      <Text style={[styles.text, { color: c.fg }]}>{c.label}</Text>
+      <Icon name={v.icon} size="sm" color={t.fg} />
+      <AppText variant="label" style={{ color: t.fg }}>
+        {v.label}
+      </AppText>
     </View>
   );
 }
@@ -31,9 +39,11 @@ export function StatusChip({ status }: { status: ChipStatus }) {
 const styles = StyleSheet.create({
   chip: {
     alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
     paddingHorizontal: spacing.sm + 2,
     paddingVertical: spacing.xs,
     borderRadius: radius.pill,
   },
-  text: { fontSize: font.small, fontWeight: '700' },
 });

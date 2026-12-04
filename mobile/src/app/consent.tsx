@@ -1,51 +1,26 @@
 import { useMutation } from '@tanstack/react-query';
-import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Fragment, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { consent } from '@/api/endpoints';
 import { useAuthStore } from '@/auth/store';
+import { AppText } from '@/components/AppText';
 import { Button } from '@/components/Button';
 import { Card, Notice } from '@/components/Card';
+import { Divider } from '@/components/Divider';
+import { Icon } from '@/components/Icon';
+import { IconTile } from '@/components/IconTile';
+import { enterUp } from '@/components/motion';
 import { Screen } from '@/components/Screen';
+import { StepIndicator } from '@/components/StepIndicator';
 import { CONSENT_VERSION } from '@/config';
+import { BIOMETRIC_POLICY as SECTIONS } from '@/content/biometricPolicy';
 import { errorMessage } from '@/texts';
-import { colors, font, MIN_TOUCH, radius, spacing } from '@/theme';
+import { colors, MIN_TOUCH, radius, spacing } from '@/theme';
 
-const SECTIONS: { title: string; body: string }[] = [
-  {
-    title: '¿Qué datos usamos?',
-    body:
-      'Fotografías de tu rostro y una plantilla biométrica (un vector numérico calculado a partir de ellas), ' +
-      'la ubicación GPS del momento de cada marcación y el identificador de este celular.',
-  },
-  {
-    title: '¿Para qué?',
-    body:
-      'Exclusivamente para verificar que eres tú quien registra la entrada y salida de tu jornada, ' +
-      'que lo haces en tu sede de trabajo y desde tu propio celular. No se usan para ningún otro fin ' +
-      'ni se comparten con terceros.',
-  },
-  {
-    title: '¿Cómo se procesan?',
-    body:
-      'El reconocimiento facial se hace en los servidores de la empresa, no en el teléfono. ' +
-      'La prueba de vida (parpadear, girar, sonreír) se evalúa en tu celular y solo se envía su resultado.',
-  },
-  {
-    title: '¿Cuánto tiempo se conservan?',
-    body:
-      'Tu plantilla biométrica se conserva mientras mantengas relación laboral con la empresa y se elimina ' +
-      'al terminarla o cuando RRHH restablece tu registro facial. Las fotos de marcación se conservan el ' +
-      'tiempo que exija la normativa laboral para el control de asistencia.',
-  },
-  {
-    title: 'Tus derechos',
-    body:
-      'Puedes solicitar a RRHH el acceso, la rectificación o la eliminación de tus datos biométricos, ' +
-      'y retirar este consentimiento en cualquier momento. Si lo retiras, RRHH te indicará un método ' +
-      'alternativo para registrar tu asistencia.',
-  },
-];
+const CHECK_TEXT =
+  'He leído y acepto el tratamiento de mis datos biométricos para el control de asistencia.';
 
 export default function ConsentScreen() {
   const setEmployee = useAuthStore((s) => s.setEmployee);
@@ -59,71 +34,96 @@ export default function ConsentScreen() {
 
   return (
     <Screen
-      title="Consentimiento de datos biométricos"
+      top={<StepIndicator current={1} />}
+      overline="Datos biométricos"
+      title="Tu consentimiento"
+      subtitle="Para registrar tu asistencia con reconocimiento facial necesitamos tu autorización expresa. Léela con calma."
       footer={
         <>
           {mutation.error ? <Notice tone="danger" text={errorMessage(mutation.error)} /> : null}
           <Button
-            title="Acepto"
+            title="Aceptar y continuar"
+            icon="checkmark-circle-outline"
             onPress={() => mutation.mutate()}
             disabled={!checked}
             loading={mutation.isPending}
+            accessibilityHint={checked ? undefined : 'Primero marca la casilla de aceptación'}
           />
           <Button title="No acepto, cerrar sesión" variant="ghost" onPress={() => void logout()} />
         </>
       }
     >
-      <Text style={styles.intro}>
-        Para registrar tu asistencia con reconocimiento facial necesitamos tu autorización expresa.
-        Léela con calma.
-      </Text>
-      {SECTIONS.map((s) => (
-        <Card key={s.title}>
-          <Text style={styles.h}>{s.title}</Text>
-          <Text style={styles.p}>{s.body}</Text>
+      <Animated.View entering={enterUp(0)}>
+        <Card>
+          {SECTIONS.map((s, i) => (
+            <Fragment key={s.title}>
+              {i > 0 ? <Divider /> : null}
+              <View style={styles.section}>
+                <IconTile name={s.icon} size="sm" />
+                <View style={styles.sectionText}>
+                  <AppText variant="headline">{s.title}</AppText>
+                  <AppText variant="body" tone="muted">
+                    {s.body}
+                  </AppText>
+                </View>
+              </View>
+            </Fragment>
+          ))}
         </Card>
-      ))}
-      <Text style={styles.version}>Versión del texto: {CONSENT_VERSION}</Text>
+      </Animated.View>
+
+      <AppText variant="caption" tone="muted">
+        Versión del texto: {CONSENT_VERSION}
+      </AppText>
 
       <Pressable
         accessibilityRole="checkbox"
         accessibilityState={{ checked }}
+        accessibilityLabel={CHECK_TEXT}
         onPress={() => setChecked((v) => !v)}
-        style={styles.checkRow}
+        style={({ pressed }) => [
+          styles.checkRow,
+          checked && styles.checkRowOn,
+          pressed && styles.checkRowPressed,
+        ]}
       >
         <View style={[styles.box, checked && styles.boxOn]}>
-          {checked ? <Text style={styles.tick}>✓</Text> : null}
+          {checked ? <Icon name="checkmark-outline" size="md" color={colors.onPrimary} /> : null}
         </View>
-        <Text style={styles.checkText}>
-          He leído y acepto el tratamiento de mis datos biométricos para el control de asistencia.
-        </Text>
+        <AppText variant="bodyStrong" style={styles.checkText}>
+          {CHECK_TEXT}
+        </AppText>
       </Pressable>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  intro: { fontSize: font.body, color: colors.text, lineHeight: 22 },
-  h: { fontSize: font.large, fontWeight: '700', color: colors.text },
-  p: { fontSize: font.body, color: colors.text, lineHeight: 22 },
-  version: { fontSize: font.small, color: colors.textMuted },
+  section: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
+  sectionText: { flex: 1, gap: spacing.xs },
   checkRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
-    minHeight: MIN_TOUCH,
-    paddingVertical: spacing.sm,
+    minHeight: MIN_TOUCH + 8,
+    padding: spacing.md,
+    borderRadius: radius.lg,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
   },
+  checkRowOn: { borderColor: colors.primary, backgroundColor: colors.primarySoft },
+  checkRowPressed: { opacity: 0.9, transform: [{ scale: 0.99 }] },
   box: {
     width: 28,
     height: 28,
     borderRadius: radius.sm,
     borderWidth: 2,
     borderColor: colors.primary,
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
   boxOn: { backgroundColor: colors.primary },
-  tick: { color: colors.primaryText, fontWeight: '800', fontSize: font.large },
-  checkText: { flex: 1, fontSize: font.body, color: colors.text },
+  checkText: { flex: 1 },
 });

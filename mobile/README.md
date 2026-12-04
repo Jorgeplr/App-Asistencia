@@ -26,6 +26,37 @@ Consume la API Rails descrita en [`../docs/CONTRATO-API.md`](../docs/CONTRATO-AP
 - **Opción B — build en la nube:** cuenta de Expo y EAS CLI (`bunx eas-cli login`). No necesitas Android Studio.
 - iOS: requiere macOS + Xcode (o EAS). Mismo flujo con `run:ios` / perfil `development`.
 
+### Windows: CMake 3.31.6 obligatorio para el build local
+
+Sin esto el build nativo falla con `ninja: error: mkdir(CMakeFiles/...): No such file or directory`.
+La causa: CMake mete la ruta del proyecto dos veces en cada objeto compilado y pasa de 260
+caracteres. El CMake 3.22.1 que viene por defecto trae ninja 1.10.2, que no soporta rutas largas.
+CMake 3.31.6 trae ninja 1.12.1, que sí las soporta
+([guía oficial de Expo](https://docs.expo.dev/troubleshooting/windows-long-paths/)).
+
+Se configura **una vez por PC**:
+
+1. Habilita las rutas largas de Windows. En PowerShell **como administrador**, y luego reinicia:
+   ```powershell
+   New-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem" -Name "LongPathsEnabled" -Value 1 -PropertyType DWORD -Force
+   ```
+2. Instala CMake 3.31.6: Android Studio → Settings → Languages & Frameworks → Android SDK →
+   pestaña **SDK Tools** → marca *Show Package Details* → en **CMake** marca `3.31.6` → Apply.
+3. Indica a Gradle que use esa versión **solo en esta PC**:
+   ```powershell
+   Add-Content "$env:USERPROFILE\.gradle\gradle.properties" "android.cmakeVersion=3.31.6"
+   ```
+   Va en el gradle global del usuario, no en el proyecto. Si estuviera en el proyecto, EAS Build
+   (que no tiene esa versión) fallaría.
+4. Borra los cachés nativos y recompila:
+   ```powershell
+   Remove-Item -Recurse -Force android\app\.cxx, android\app\build, node_modules\*\android\.cxx -ErrorAction SilentlyContinue
+   bun run android
+   ```
+
+Si aun así falla, mueve el repo a una ruta corta (por ejemplo `C:\dev\Asistencia`) o compila en la
+nube con EAS (Opción B), que corre en Linux y no tiene este límite.
+
 ## Configuración
 
 ```bash
