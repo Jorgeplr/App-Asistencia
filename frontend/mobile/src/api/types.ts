@@ -1,4 +1,4 @@
-// Tipos del contrato `docs/CONTRATO-API.md` §2 (API móvil Rails /api/v1).
+// Tipos del contrato `docs/api/CONTRATO-API.md` §2 (API móvil Rails /api/v1).
 
 /** Cómo prueba el empleado su identidad al marcar (lo decide el servidor: `ATTENDANCE_METHOD`). */
 export type AttendanceMethod = 'fingerprint' | 'face';

@@ -3,7 +3,7 @@
 API JSON para la app móvil de asistencia y panel de administración ERB en `/admin`.
 El reconocimiento facial se hace en el servidor llamando al microservicio interno `face-service`.
 
-**Contrato (fuente de verdad):** [`../docs/CONTRATO-API.md`](../docs/CONTRATO-API.md) — formatos, códigos de error y orden de verificación.
+**Contrato (fuente de verdad):** [`docs/api/CONTRATO-API.md`](../../docs/api/CONTRATO-API.md) — formatos, códigos de error y orden de verificación.
 
 Stack: Ruby 3.3.6 · Rails 8.0 · PostgreSQL 16 · Puma · Solid Queue · ActiveStorage (disco local) · JWT · Faraday · rack-attack · Pagy · caxlsx.
 

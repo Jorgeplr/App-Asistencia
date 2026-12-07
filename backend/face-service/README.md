@@ -3,7 +3,7 @@
 Microservicio interno (FastAPI) que analiza una foto de rostro: detecta la cara, mide la
 calidad, estima si es un ataque de presentación (foto/pantalla) y devuelve un embedding
 facial de 128 floats normalizado L2. **No guarda nada** (sin base de datos, sin disco, no
-registra imágenes). Solo lo llama la API Rails. Contrato: `docs/CONTRATO-API.md` §1.
+registra imágenes). Solo lo llama la API Rails. Contrato: `docs/api/CONTRATO-API.md` §1.
 
 | Endpoint | Descripción |
 |---|---|
@@ -48,7 +48,7 @@ docker run --rm -v "$PWD/fotos:/data:ro" face-service-test python scripts/compar
 ## Desarrollo local (opcional)
 
 ```bash
-cd face-service
+cd backend/face-service
 python -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 python scripts/download_models.py                   # YuNet + SFace en ./models
 docker build --target models-export --output type=local,dest=./models .   # + MiniFASNet (requiere torch, se hace en Docker)

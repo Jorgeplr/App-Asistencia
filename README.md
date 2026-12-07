@@ -31,18 +31,18 @@ Se cambia en `.env` y se reinicia el api; la app lo lee de `GET /api/v1/me`. Las
 Configuración (las keys van solo en archivos `.env`, que git ignora):
 
 - **Panel:** `GOOGLE_MAPS_API_KEY` y `GOOGLE_MAPS_MAP_ID` en el `.env` de la raíz. Restringe la key por *Sitios web* (referrer HTTP) al dominio del panel y habilita solo Maps JavaScript API y Places API (New). Crea un Map ID en *Map Management*; sin él se usa `DEMO_MAP_ID`, que es solo para pruebas.
-- **App:** `GOOGLE_MAPS_API_KEY` en `mobile/.env`. Se incrusta en el APK: restringe la key a *Apps de Android* (paquete `com.asistencia.app` + SHA-1 del certificado) y solo a Maps SDK for Android. Lo ideal es usar una key distinta a la del panel.
+- **App:** `GOOGLE_MAPS_API_KEY` en `frontend/mobile/.env`. Se incrusta en el APK: restringe la key a *Apps de Android* (paquete `com.asistencia.app` + SHA-1 del certificado) y solo a Maps SDK for Android. Lo ideal es usar una key distinta a la del panel.
 - Sin key, el panel muestra un aviso en lugar del mapa y el resto funciona igual.
 - Los mapas solo muestran información: la geocerca la sigue decidiendo el servidor (`AttendanceVerifier`).
 
 | Carpeta | Qué es | Stack |
 |---|---|---|
-| `api/` | API móvil `/api/v1` y panel `/admin` | Rails 8, Ruby 3.3.6, Postgres 16, Solid Queue |
-| `face-service/` | Solo modo `face`: detección, embedding y anti-spoof (interno) | Python 3.12, FastAPI, OpenCV YuNet + SFace, MiniFASNet |
-| `mobile/` | App del empleado | Expo (dev build), expo-router, expo-local-authentication, VisionCamera + ML Kit (modo `face`), Bun |
+| `backend/api/` | API móvil `/api/v1` y panel `/admin` | Rails 8, Ruby 3.3.6, Postgres 16, Solid Queue |
+| `backend/face-service/` | Solo modo `face`: detección, embedding y anti-spoof (interno) | Python 3.12, FastAPI, OpenCV YuNet + SFace, MiniFASNet |
+| `frontend/mobile/` | App del empleado | Expo (dev build), expo-router, expo-local-authentication, VisionCamera + ML Kit (modo `face`), Bun |
 | `docs/` | Contrato entre componentes y política de datos | — |
 
-El contrato completo está en [docs/CONTRATO-API.md](docs/CONTRATO-API.md).
+El contrato completo está en [docs/api/CONTRATO-API.md](docs/api/CONTRATO-API.md).
 
 ## Arranque (backend en Docker)
 
@@ -58,11 +58,11 @@ curl localhost:8000/health    # face-service
 
 Abre el panel en http://localhost:3000/admin con `ADMIN_EMAIL` y `ADMIN_PASSWORD` del `.env`.
 
-Para los tests, consulta [api/README.md](api/README.md) y [face-service/README.md](face-service/README.md).
+Para los tests, consulta [backend/api/README.md](backend/api/README.md) y [backend/face-service/README.md](backend/face-service/README.md).
 
 ## Móvil
 
-Consulta [mobile/README.md](mobile/README.md). En resumen: `bun install`, pon `EXPO_PUBLIC_API_URL` con la IP LAN de esta PC y ejecuta `bunx expo run:android` con un celular físico conectado. La app no funciona en Expo Go.
+Consulta [frontend/mobile/README.md](frontend/mobile/README.md). En resumen: `bun install`, pon `EXPO_PUBLIC_API_URL` con la IP LAN de esta PC y ejecuta `bunx expo run:android` con un celular físico conectado. La app no funciona en Expo Go.
 
 ## Flujo
 

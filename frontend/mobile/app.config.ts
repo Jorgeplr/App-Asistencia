@@ -7,7 +7,7 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
 const IS_PRODUCTION = process.env.APP_ENV === 'production';
 
 /**
- * Key de Google Maps SDK para Android (mobile/.env, nunca en git). Termina dentro del APK:
+ * Key de Google Maps SDK para Android (frontend/mobile/.env, nunca en git). Termina dentro del APK:
  * en Google Cloud restríngela a "Apps de Android" (paquete + SHA-1) y solo a Maps SDK for Android.
  */
 const GOOGLE_MAPS_API_KEY = process.env.GOOGLE_MAPS_API_KEY ?? '';

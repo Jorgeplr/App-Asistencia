@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compara dos fotos y muestra similitud coseno, spoof_score y calidad (para calibrar umbrales).
 
-Uso (local, con modelos en face-service/models):
+Uso (local, con modelos en backend/face-service/models):
     python scripts/compare.py a.jpg b.jpg [--match 0.363]
 
 Uso en Docker (imagen de test, montando las fotos en /data):

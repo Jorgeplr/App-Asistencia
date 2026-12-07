@@ -4,7 +4,7 @@ App para que cada empleado marque **entrada y salida desde su propio celular**, 
 identidad con **reconocimiento facial** (hecho en el servidor), **prueba de vida activa**
 (parpadear / girar / sonreír), **geocerca GPS**, **vinculación del dispositivo** y **cola offline**.
 
-Consume la API Rails descrita en [`../docs/CONTRATO-API.md`](../docs/CONTRATO-API.md) §2.
+Consume la API Rails descrita en [`docs/api/CONTRATO-API.md`](../../docs/api/CONTRATO-API.md) §2.
 
 > ⚠️ Usa módulos nativos (VisionCamera, ML Kit, SQLite…): **no funciona en Expo Go**. Necesitas un
 > *development build* (`expo-dev-client`).
@@ -61,7 +61,7 @@ nube con EAS (Opción B), que corre en Linux y no tiene este límite.
 ## Configuración
 
 ```bash
-cd mobile
+cd frontend/mobile
 bun install
 cp .env.example .env
 ```
@@ -81,7 +81,7 @@ estar en la **misma red** y el firewall de Windows debe permitir el puerto 3000.
 
 `EXPO_PUBLIC_*` se incrusta en el bundle al compilar/servir: si cambias la IP, reinicia `bun run start`.
 
-`GOOGLE_MAPS_API_KEY` (en `mobile/.env`) es la key de **Maps SDK for Android** para el mapa de la geocerca.
+`GOOGLE_MAPS_API_KEY` (en `frontend/mobile/.env`) es la key de **Maps SDK for Android** para el mapa de la geocerca.
 Se incrusta en el APK al compilar: restríngela en Google Cloud a *Apps de Android* (paquete
 `com.asistencia.app` + SHA-1). Si la cambias, recompila (`bunx expo run:android`); reiniciar el
 servidor JS no basta. En iOS el mapa usa Apple Maps y no necesita key.

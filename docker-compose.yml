@@ -1,3 +1,6 @@
+# Nombre fijo del proyecto: conserva los volúmenes asistencia_* aunque cambie la carpeta.
+name: asistencia
+
 services:
   postgres:
     image: postgres:16-alpine
@@ -20,7 +23,7 @@ services:
   face-service:
     profiles: ["face"]
     build:
-      context: ./face-service
+      context: ./backend/face-service
     restart: unless-stopped
     environment:
       INTERNAL_API_KEY: ${INTERNAL_API_KEY}
@@ -35,7 +38,7 @@ services:
 
   api:
     build:
-      context: ./api
+      context: ./backend/api
     restart: unless-stopped
     depends_on:
       postgres:
@@ -82,7 +85,7 @@ services:
   api-test:
     profiles: ["test"]
     build:
-      context: ./api
+      context: ./backend/api
       target: test
     depends_on:
       postgres:
@@ -96,7 +99,7 @@ services:
       DATABASE_USER: ${DATABASE_USER}
       DATABASE_PASSWORD: ${DATABASE_PASSWORD}
     volumes:
-      - ./api:/rails
+      - ./backend/api:/rails
     command: ["bash", "-c", "bin/rails db:prepare && bin/rails test"]
 
 volumes:

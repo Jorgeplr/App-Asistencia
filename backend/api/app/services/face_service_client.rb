@@ -1,7 +1,7 @@
 require "faraday"
 require "faraday/multipart"
 
-# Cliente del microservicio interno de rostros (docs/CONTRATO-API.md §1).
+# Cliente del microservicio interno de rostros (docs/api/CONTRATO-API.md §1).
 class FaceServiceClient
   class Error < StandardError; end
 
