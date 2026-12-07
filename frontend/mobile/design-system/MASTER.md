@@ -1,6 +1,6 @@
 # Sistema de diseño — Asistencia (app móvil)
 
-Fuente de verdad visual. Toda pantalla usa **solo** los tokens de `src/theme.ts` y los componentes de `src/components/`. Prohibido: colores hex, `fontSize` o `fontFamily` sueltos en las pantallas.
+Fuente de verdad visual. Toda pantalla usa **solo** los tokens de `src/shared/ui/theme.ts` y los componentes de `src/shared/ui/components/`. Prohibido: colores hex, `fontSize` o `fontFamily` sueltos en las pantallas.
 
 Origen: recomendación de *ui-ux-pro-max* ("Minimalism & Swiss Style" + tipografía corporativa), con la paleta "security blue + protected green", que comunica confianza y verificación.
 
@@ -45,7 +45,7 @@ Origen: recomendación de *ui-ux-pro-max* ("Minimalism & Swiss Style" + tipograf
 - Botones con `loading` deshabilitan y muestran spinner. Deshabilitado = opacidad 0.45.
 - Animaciones de 150 a 300 ms (`motion.*`). Respetar "reducir movimiento" del sistema.
 
-## Componentes (`src/components/`)
+## Componentes (`src/shared/ui/components/`)
 `AppText`, `Icon`, `IconTile`, `IconButton`, `Button`, `TextField`, `Card`, `Notice`, `StatusChip`, `Screen`, `ScreenHeader`, `StepIndicator`, `EmptyState`, `Avatar`, `InfoRow`, `BrandMark`, `Divider`. Animaciones de entrada: `enterUp`/`enterFade` en `motion.ts` (respetan "reducir movimiento").
 
 ## Mapa de estados → visual

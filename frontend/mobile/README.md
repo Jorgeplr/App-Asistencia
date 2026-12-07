@@ -149,7 +149,7 @@ El proyecto es *managed* (CNG): **no** se versionan `android/` ni `ios/`; se reg
 - Para probar fallos: tapa la cámara a mitad de un paso, pon a otra persona en cuadro, o espera sin
   moverte.
 - En builds de desarrollo se muestra arriba el **yaw crudo de ML Kit y el normalizado**. La convención
-  está centralizada en `src/liveness/yaw.ts` (`userYaw > 0` = la persona gira a **su derecha**). Si en tu
+  está centralizada en `src/features/face/liveness/yaw.ts` (`userYaw > 0` = la persona gira a **su derecha**). Si en tu
   dispositivo "gira a tu izquierda" se cumple girando a la derecha, invierte solo el signo de esa
   plataforma en `ML_KIT_YAW_SIGN`.
 
@@ -182,22 +182,34 @@ El proyecto es *managed* (CNG): **no** se versionan `android/` ni `ios/`; se reg
 
 ## Estructura
 
+Organizada por funcionalidad. El porqué está en
+[ADR-001](../../docs/architecture/ADR-001-estructura-monorepo.md).
+
 ```
 src/
-  app/                 rutas (expo-router)
-    _layout.tsx        providers + navegación protegida por estado (token, consentimiento, rostro)
-    (auth)/login.tsx
-    consent.tsx  enroll.tsx  enroll-pending.tsx
-    (app)/_layout.tsx  stack (tabs + modal) y auto-sync offline
-    (app)/(tabs)/      index (Inicio), history, profile
-    (app)/mark.tsx     modal de marcación
-  api/                 client.ts (fetch + refresh single-flight), endpoints.ts, types.ts
-  auth/                store.ts (zustand), tokens.ts (SecureStore), useMe.ts
-  camera/              FaceCamera (VisionCamera + detector), overlay, permisos, foto
-  device/deviceId.ts
-  geo/                 geofence.ts (haversine + regla), location.ts
-  liveness/            challenge.ts (máquina de estados pura), poses.ts, yaw.ts
-  offline/             queue.ts (lógica pura), adapters.ts (SQLite/FS), store.ts, nextKind.ts
-  components/          Button, Screen, StatusChip, Card/Notice
-  texts.ts  theme.ts  config.ts
+  app/                 solo rutas de expo-router
+    _layout.tsx        providers + navegación protegida (token, consentimiento, rostro)
+    (auth)/  (app)/  (app)/(tabs)/   layouts; cada pantalla es una reexportación de una línea
+  features/
+    auth/              login, cambio de contraseña, store (zustand), useMe
+    attendance/        inicio, historial, marcar (screens/ + components/mark/), cola offline
+    biometrics/        huella del celular: disponibilidad, confirmación, errores, política
+    face/              consentimiento, enrolamiento, cámara (VisionCamera + ML Kit), prueba de vida
+    location/          GPS, geocerca (haversine + regla del servidor), SiteMap
+    profile/  help/    perfil y ayuda (FAQ)
+  shared/              infraestructura sin dominio
+    api/               client (fetch + refresh single-flight), endpoints, types, tokens (SecureStore)
+    ui/                theme.ts + componentes (Button, Screen, Card, StatusChip…)
+    device/  hooks/    deviceId, useKeyboardVisible
+    config.ts  texts.ts
 ```
+
+Reglas, verificadas por `bunx expo lint`:
+
+- Otra funcionalidad se importa solo por su API pública (`@/features/<f>`, su `index.ts`).
+- Dentro de una funcionalidad, los imports son relativos.
+- `shared/` no importa nada de `features/`.
+- `app/` solo reexporta pantallas (`@/features/<f>/screens/<Pantalla>`).
+
+Para una funcionalidad nueva: crea `features/<nueva>/` con `screens/` e `index.ts`, y agrega la ruta en
+`app/` con `export { default } from '@/features/<nueva>/screens/<Pantalla>';`.

@@ -35,12 +35,16 @@ Configuración (las keys van solo en archivos `.env`, que git ignora):
 - Sin key, el panel muestra un aviso en lugar del mapa y el resto funciona igual.
 - Los mapas solo muestran información: la geocerca la sigue decidiendo el servidor (`AttendanceVerifier`).
 
+## Estructura del repo
+
 | Carpeta | Qué es | Stack |
 |---|---|---|
 | `backend/api/` | API móvil `/api/v1` y panel `/admin` | Rails 8, Ruby 3.3.6, Postgres 16, Solid Queue |
 | `backend/face-service/` | Solo modo `face`: detección, embedding y anti-spoof (interno) | Python 3.12, FastAPI, OpenCV YuNet + SFace, MiniFASNet |
 | `frontend/mobile/` | App del empleado | Expo (dev build), expo-router, expo-local-authentication, VisionCamera + ML Kit (modo `face`), Bun |
-| `docs/` | Contrato entre componentes y política de datos | — |
+| `docs/` | `api/` (contrato), `privacy/` (datos biométricos), `architecture/` (ADRs y planes) | — |
+
+La app móvil está organizada por funcionalidad (`src/features/`, `src/shared/`, `src/app/` solo con rutas). Las razones están en [ADR-001](docs/architecture/ADR-001-estructura-monorepo.md).
 
 El contrato completo está en [docs/api/CONTRATO-API.md](docs/api/CONTRATO-API.md).
 
