@@ -27,10 +27,10 @@ module MapsHelper
   end
 
   # Contenedor de un mapa. `kind`: site-picker | record | overview (ver admin/shared/_map_assets).
-  def map_tag(kind, config, label:, height: 360)
+  def map_tag(kind, config, label:, height: 360, id: nil)
     include_map_assets
     tag.div("Cargando mapa…",
-            class: "map", style: "height: #{height.to_i}px", role: "region", "aria-label": label,
+            id: id, class: "map", style: "height: #{height.to_i}px", role: "region", "aria-label": label,
             data: { map: kind, map_config: config.merge(style: map_style_url).to_json })
   end
 

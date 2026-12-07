@@ -1,0 +1,268 @@
+<%# MapLibre GL JS (versión fija + SRI) y el inicializador de los mapas del panel. Lo incluye MapsHelper#map_tag. %>
+<link rel="stylesheet" href="<%= maplibre_url("maplibre-gl.css") %>" integrity="<%= MapsHelper::MAPLIBRE_CSS_SRI %>" crossorigin="anonymous">
+<script defer src="<%= maplibre_url("maplibre-gl.js") %>" integrity="<%= MapsHelper::MAPLIBRE_JS_SRI %>" crossorigin="anonymous"></script>
+<script>
+  (function () {
+    "use strict";
+    var EARTH_RADIUS_M = 6371000;
+    var EMPTY = { type: "FeatureCollection", features: [] };
+    // Margen para que nada quede bajo los botones de zoom (derecha) ni la atribución (abajo).
+    var PADDING = { top: 40, right: 60, bottom: 56, left: 40 };
+    var LOCALE = {
+      "CooperativeGesturesHandler.WindowsHelpText": "Usa Ctrl + rueda del ratón para acercar o alejar el mapa",
+      "CooperativeGesturesHandler.MacHelpText": "Usa ⌘ + rueda del ratón para acercar o alejar el mapa",
+      "CooperativeGesturesHandler.MobileHelpText": "Usa dos dedos para mover el mapa",
+      "NavigationControl.ZoomIn": "Acercar",
+      "NavigationControl.ZoomOut": "Alejar",
+      "AttributionControl.ToggleAttribution": "Mostrar/ocultar atribución",
+      "Popup.Close": "Cerrar",
+      "Marker.Title": "Ubicación de la sede"
+    };
+
+    // Anillo [lng, lat] que aproxima un círculo de `radius` metros (misma fórmula que la app).
+    function circleRing(lat, lng, radius, steps) {
+      steps = steps || 64;
+      var d = Math.max(radius || 0, 0) / EARTH_RADIUS_M, rad = Math.PI / 180;
+      var lat1 = lat * rad, lng1 = lng * rad, ring = [];
+      for (var i = 0; i < steps; i++) {
+        var b = (2 * Math.PI * i) / steps;
+        var lat2 = Math.asin(Math.sin(lat1) * Math.cos(d) + Math.cos(lat1) * Math.sin(d) * Math.cos(b));
+        var lng2 = lng1 + Math.atan2(Math.sin(b) * Math.sin(d) * Math.cos(lat1), Math.cos(d) - Math.sin(lat1) * Math.sin(lat2));
+        ring.push([lng2 / rad, lat2 / rad]);
+      }
+      ring.push(ring[0]);
+      return ring;
+    }
+
+    function polygon(ring, props) {
+      return { type: "Feature", properties: props || {}, geometry: { type: "Polygon", coordinates: [ring] } };
+    }
+    function point(lng, lat, props) {
+      return { type: "Feature", properties: props || {}, geometry: { type: "Point", coordinates: [lng, lat] } };
+    }
+    function collection(features) { return { type: "FeatureCollection", features: features }; }
+    function valid(lat, lng) {
+      return isFinite(lat) && isFinite(lng) && lat !== null && lng !== null && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+    }
+
+    function fitTo(map, coords, maxZoom) {
+      if (!coords.length) return;
+      var b = new maplibregl.LngLatBounds(coords[0], coords[0]);
+      coords.forEach(function (c) { b.extend(c); });
+      map.fitBounds(b, { padding: PADDING, maxZoom: maxZoom || 17, duration: 0 });
+    }
+
+    function showMessage(el, text) {
+      el.classList.remove("map-ready");
+      el.textContent = text;
+    }
+
+    function createMap(el, cfg, options) {
+      el.textContent = "";
+      el.classList.add("map-ready");
+      var map = new maplibregl.Map(Object.assign({
+        container: el, style: cfg.style, attributionControl: { compact: true }, locale: LOCALE,
+        cooperativeGestures: true, dragRotate: false, pitchWithRotate: false
+      }, options || {}));
+      map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
+      map.touchZoomRotate.disableRotation();
+      map.on("error", function (e) {
+        // Sin estilo no hay mapa: deja un aviso legible en vez de un recuadro vacío.
+        if (!map.isStyleLoaded() && e && e.error && /style/i.test(String(e.error.message || ""))) {
+          showMessage(el, "No se pudo cargar el mapa.");
+        }
+      });
+      return map;
+    }
+
+    // Capas comunes: geocercas (polígono + borde), precisión GPS y puntos.
+    function addLayers(map, siteColor) {
+      map.addSource("fences", { type: "geojson", data: EMPTY });
+      map.addLayer({ id: "fences-fill", type: "fill", source: "fences", paint: { "fill-color": siteColor, "fill-opacity": 0.12 } });
+      map.addLayer({ id: "fences-line", type: "line", source: "fences", paint: { "line-color": siteColor, "line-width": 2 } });
+      map.addSource("accuracy", { type: "geojson", data: EMPTY });
+      map.addLayer({ id: "accuracy-fill", type: "fill", source: "accuracy", paint: { "fill-color": ["get", "color"], "fill-opacity": 0.14 } });
+      map.addSource("centers", { type: "geojson", data: EMPTY });
+      map.addLayer({
+        id: "centers", type: "circle", source: "centers",
+        paint: { "circle-radius": 4, "circle-color": siteColor, "circle-stroke-color": "#fff", "circle-stroke-width": 2 }
+      });
+      map.addSource("points", { type: "geojson", data: EMPTY });
+      map.addLayer({
+        id: "points", type: "circle", source: "points",
+        paint: { "circle-radius": 7, "circle-color": ["get", "color"], "circle-stroke-color": "#fff", "circle-stroke-width": 2 }
+      });
+    }
+
+    function sitesData(sites) {
+      var fences = [], centers = [], coords = [];
+      sites.forEach(function (s) {
+        if (!valid(s.lat, s.lng)) return;
+        var ring = circleRing(s.lat, s.lng, s.radius);
+        fences.push(polygon(ring, { name: s.name }));
+        centers.push(point(s.lng, s.lat, { name: s.name }));
+        coords = coords.concat(ring);
+      });
+      return { fences: collection(fences), centers: collection(centers), coords: coords };
+    }
+
+    function pointsData(points) {
+      var features = [], accuracy = [], coords = [];
+      points.forEach(function (p, i) {
+        if (!valid(p.lat, p.lng)) return;
+        features.push(point(p.lng, p.lat, { color: p.color, i: i }));
+        coords.push([p.lng, p.lat]);
+        if (p.accuracy > 0) accuracy.push(polygon(circleRing(p.lat, p.lng, p.accuracy), { color: p.color }));
+      });
+      return { points: collection(features), accuracy: collection(accuracy), coords: coords };
+    }
+
+    // Popup armado con nodos de texto: los nombres nunca se interpretan como HTML.
+    function popupNode(p) {
+      var box = document.createElement("div");
+      box.className = "map-popup";
+      var title = document.createElement("strong");
+      title.textContent = p.title || "";
+      box.appendChild(title);
+      (p.lines || []).forEach(function (line) {
+        var row = document.createElement("div");
+        row.textContent = line;
+        box.appendChild(row);
+      });
+      if (p.url) {
+        var a = document.createElement("a");
+        a.href = p.url;
+        a.textContent = "Ver marcación →";
+        box.appendChild(a);
+      }
+      return box;
+    }
+
+    // Detalle de marcación y dashboard.
+    function initView(el, cfg) {
+      var map = createMap(el, cfg);
+      map.on("load", function () {
+        addLayers(map, cfg.site_color);
+        var s = sitesData(cfg.sites || []), p = pointsData(cfg.points || []);
+        map.getSource("fences").setData(s.fences);
+        map.getSource("centers").setData(s.centers);
+        map.getSource("accuracy").setData(p.accuracy);
+        map.getSource("points").setData(p.points);
+        fitTo(map, s.coords.concat(p.coords));
+
+        var withPopups = (cfg.points || []).some(function (pt) { return pt.title; });
+        if (!withPopups) return;
+        map.on("click", "points", function (e) {
+          var f = e.features && e.features[0];
+          var data = f && cfg.points[f.properties.i];
+          if (!data) return;
+          new maplibregl.Popup({ offset: 10, maxWidth: "260px" })
+            .setLngLat(f.geometry.coordinates).setDOMContent(popupNode(data)).addTo(map);
+        });
+        map.on("mouseenter", "points", function () { map.getCanvas().style.cursor = "pointer"; });
+        map.on("mouseleave", "points", function () { map.getCanvas().style.cursor = ""; });
+      });
+    }
+
+    // Formulario de sede: clic o arrastre mueven el marcador y escriben latitud/longitud.
+    function initSitePicker(el, cfg) {
+      var latInput = document.getElementById(cfg.fields.lat);
+      var lngInput = document.getElementById(cfg.fields.lng);
+      var radiusInput = document.getElementById(cfg.fields.radius);
+      var site = cfg.site || {};
+      var has = valid(site.lat, site.lng);
+      var center = has ? [site.lng, site.lat] : [cfg.default_center.lng, cfg.default_center.lat];
+      var map = createMap(el, cfg, { center: center, zoom: has ? 16 : 12 });
+      var marker = null;
+
+      function radius() {
+        var r = parseInt(radiusInput && radiusInput.value, 10);
+        return r > 0 ? r : 0;
+      }
+      function current() {
+        return marker ? marker.getLngLat() : null;
+      }
+      function redraw() {
+        var src = map.getSource("fences");
+        if (!src) return;
+        var ll = current();
+        src.setData(ll ? collection([polygon(circleRing(ll.lat, ll.lng, radius()))]) : EMPTY);
+      }
+      function writeFields(ll) {
+        latInput.value = ll.lat.toFixed(7);
+        lngInput.value = ll.lng.toFixed(7);
+        latInput.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+      function place(lngLat) {
+        if (!marker) {
+          marker = new maplibregl.Marker({ draggable: true, color: cfg.site_color }).setLngLat(lngLat).addTo(map);
+          marker.on("drag", redraw);
+          marker.on("dragend", function () { writeFields(marker.getLngLat()); });
+        } else {
+          marker.setLngLat(lngLat);
+        }
+        redraw();
+      }
+
+      map.on("load", function () {
+        addLayers(map, cfg.site_color);
+        if (has) {
+          place(center);
+          fitTo(map, circleRing(site.lat, site.lng, Math.max(radius(), 50)), 17);
+        }
+      });
+      map.on("click", function (e) {
+        place(e.lngLat);
+        writeFields(e.lngLat);
+      });
+
+      // Escribir coordenadas a mano también mueve el marcador.
+      function fromFields() {
+        var lat = parseFloat(String(latInput.value).replace(",", "."));
+        var lng = parseFloat(String(lngInput.value).replace(",", "."));
+        if (!valid(lat, lng)) return;
+        place([lng, lat]);
+        if (!map.getBounds().contains([lng, lat])) map.jumpTo({ center: [lng, lat] });
+      }
+      [latInput, lngInput].forEach(function (input) { input && input.addEventListener("input", fromFields); });
+      radiusInput && radiusInput.addEventListener("input", redraw);
+
+      var locate = document.querySelector("[data-map-locate='" + el.id + "']");
+      if (locate) {
+        if (!("geolocation" in navigator)) { locate.hidden = true; return; }
+        locate.addEventListener("click", function () {
+          locate.disabled = true;
+          navigator.geolocation.getCurrentPosition(function (pos) {
+            locate.disabled = false;
+            var ll = { lng: pos.coords.longitude, lat: pos.coords.latitude };
+            place([ll.lng, ll.lat]);
+            writeFields(ll);
+            map.jumpTo({ center: [ll.lng, ll.lat], zoom: 17 });
+          }, function () {
+            locate.disabled = false;
+            alert("No se pudo obtener tu ubicación. Revisa el permiso del navegador.");
+          }, { enableHighAccuracy: true, timeout: 10000 });
+        });
+      }
+    }
+
+    document.addEventListener("DOMContentLoaded", function () {
+      var maps = document.querySelectorAll("[data-map]");
+      if (!maps.length) return;
+      if (typeof maplibregl === "undefined") {
+        maps.forEach(function (el) { showMessage(el, "No se pudo cargar el mapa (sin conexión con el servidor de mapas)."); });
+        return;
+      }
+      maps.forEach(function (el) {
+        try {
+          var cfg = JSON.parse(el.getAttribute("data-map-config"));
+          if (el.getAttribute("data-map") === "site-picker") initSitePicker(el, cfg);
+          else initView(el, cfg);
+        } catch (err) {
+          showMessage(el, "No se pudo mostrar el mapa.");
+          if (window.console) console.error(err);
+        }
+      });
+    });
+  })();
+</script>

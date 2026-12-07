@@ -28,6 +28,21 @@
   <% end %>
 </div>
 
+<% if @sites.any? %>
+  <h2>Mapa de hoy</h2>
+  <%= map_tag("overview", overview_map_config(@sites.map { |row| row[:site] }, @map_records), height: 420,
+              label: "Mapa de las sedes y las marcaciones de hoy") %>
+  <%= status_legend %>
+  <p class="muted small">
+    <% if @map_records.empty? %>
+      Aún no hay marcaciones con ubicación hoy.
+    <% else %>
+      <%= @map_records.size %> marcaciones con ubicación<%= " (se muestran las #{MapsHelper::OVERVIEW_LIMIT} más recientes)" if @map_records.size >= MapsHelper::OVERVIEW_LIMIT %>.
+      Toca un punto para ver el detalle. Los círculos azules son las geocercas.
+    <% end %>
+  </p>
+<% end %>
+
 <h2>Entradas de hoy por sede</h2>
 <% if @sites.any? %>
   <table>

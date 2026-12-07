@@ -10,7 +10,10 @@ module Admin
         { site: site, checked_in: checkins.fetch(site.id, 0), staff: staff.fetch(site.id, 0) }
       end
 
-      @status_counts = AttendanceRecord::STATUSES.index_with(0).merge(todays.group(:status).count)
+      @map_records = todays.where.not(latitude: nil).where.not(longitude: nil)
+                           .includes(:employee, :site).recent_first.limit(MapsHelper::OVERVIEW_LIMIT)
+
+      @status_counts =AttendanceRecord::STATUSES.index_with(0).merge(todays.group(:status).count)
       @awaiting_review = AttendanceRecord.awaiting_review.includes(:employee, :site).recent_first.limit(20)
       @pending_enrollments = Employee.face_pending.count
     end

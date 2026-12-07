@@ -19,6 +19,15 @@ RRHH administra empleados, sedes y marcaciones desde el panel web `/admin`.
 
 Se cambia en `.env` y se reinicia el api; la app lo lee de `GET /api/v1/me`. Las marcaciones guardan el método con que se hicieron.
 
+### Mapas
+
+El panel y la app usan **MapLibre** con mapas de **OpenFreeMap**: gratis, sin API key, sin registro ni tarjeta.
+
+- **Panel:** al crear o editar una sede, se ubica el punto en el mapa (clic, arrastre o *Usar mi ubicación*) y se ve el radio de la geocerca. El detalle de cada marcación muestra el punto marcado frente a la geocerca, y el panel principal muestra el mapa de las marcaciones del día.
+- **App:** cuando hay un aviso de ubicación (fuera de la sede, GPS poco preciso), el paso *Antes de continuar* muestra la geocerca y la posición del empleado.
+- **Cambiar de proveedor** (MapTiler, Stadia o servidor propio): basta con la URL del estilo, `MAP_STYLE_URL` en el `.env` del backend y `EXPO_PUBLIC_MAP_STYLE_URL` en `mobile/.env`. No hay que tocar código.
+- Los mapas solo muestran información: la geocerca la sigue decidiendo el servidor (`AttendanceVerifier`).
+
 | Carpeta | Qué es | Stack |
 |---|---|---|
 | `api/` | API móvil `/api/v1` y panel `/admin` | Rails 8, Ruby 3.3.6, Postgres 16, Solid Queue |

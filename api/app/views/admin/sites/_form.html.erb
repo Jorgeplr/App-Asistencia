@@ -11,7 +11,15 @@
     <%= f.label :timezone, "Zona horaria" %>
     <%= f.select :timezone, ActiveSupport::TimeZone.all.map { |zone| zone.tzinfo.name }.uniq.sort %>
   </div>
-  <p class="muted" style="margin:0">Tip: en Google Maps, clic derecho sobre el punto → copia las coordenadas.</p>
+  <div>
+    <span class="field-label" id="site-map-label">Ubicación en el mapa</span>
+    <%= map_tag("site-picker", site_picker_map_config(site), id: "site-map", height: 340,
+                label: "Mapa para ubicar la sede: haz clic o arrastra el marcador") %>
+    <div class="map-tools">
+      <button type="button" class="btn ghost" data-map-locate="site-map"><%= icon("map-pin", size: 16) %><span>Usar mi ubicación</span></button>
+      <span class="muted small">Haz clic en el mapa o arrastra el marcador; la latitud y longitud se llenan solas. El círculo muestra el radio.</span>
+    </div>
+  </div>
 
   <div>
     <%= f.submit "Guardar" %>

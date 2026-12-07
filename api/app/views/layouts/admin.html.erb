@@ -105,7 +105,7 @@
                      background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 16px; box-shadow: var(--shadow-card); }
       form.filters > div { min-width: 150px; flex: 1; }
       form.inline { display: inline; }
-      label { display: block; font: 500 14px var(--font-heading); color: var(--text); margin-bottom: 6px; }
+      label, .field-label { display: block; font: 500 14px var(--font-heading); color: var(--text); margin-bottom: 6px; }
       input[type=text], input[type=email], input[type=password], input[type=number], input[type=date], input[type=search],
       select, textarea {
         width: 100%; height: 44px; padding: 0 12px; border-radius: 10px; border: 1.5px solid var(--border);
@@ -191,6 +191,18 @@
       nav.pagy a:not([href]) { color: var(--text-subtle); }
       .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; align-items: start; }
 
+      /* ---------- Mapas (MapsHelper + admin/shared/_map_assets) ---------- */
+      .map { width: 100%; border: 1px solid var(--border); border-radius: var(--r-lg); overflow: hidden; background: var(--surface-muted);
+             box-shadow: var(--shadow-card); display: flex; align-items: center; justify-content: center; color: var(--text-muted); font-size: 14px; }
+      .map.map-ready { display: block; }
+      .map-legend { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 10px 0 0; padding: 0; font-size: 14px; color: var(--text-muted); }
+      .map-legend li { display: inline-flex; align-items: center; gap: 6px; }
+      .map-legend .swatch { width: 12px; height: 12px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--border-strong); }
+      .map-popup { display: grid; gap: 2px; font: 14px/1.4 var(--font-body); color: var(--text-muted); }
+      .map-popup strong { font: 600 15px var(--font-heading); color: var(--text); }
+      .map-popup a { margin-top: 4px; font-weight: 600; }
+      .map-tools { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+
       @media (max-width: 760px) {
         .topbar { padding: 8px 16px; gap: 8px 16px; }
         .topnav { order: 3; width: 100%; overflow-x: auto; flex-wrap: nowrap; padding-bottom: 6px; }
@@ -199,6 +211,7 @@
       }
       @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
     </style>
+    <%= yield :head %>
   </head>
   <body>
     <a href="#contenido" class="skip">Saltar al contenido</a>

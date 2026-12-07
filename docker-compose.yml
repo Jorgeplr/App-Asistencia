@@ -44,6 +44,8 @@ services:
       RAILS_ENV: production
       # fingerprint (huella del celular, por defecto) | face (reconocimiento facial + face-service)
       ATTENDANCE_METHOD: ${ATTENDANCE_METHOD:-fingerprint}
+      # Estilo de mapas del panel; vacío = OpenFreeMap (sin API key)
+      MAP_STYLE_URL: ${MAP_STYLE_URL:-}
       SECRET_KEY_BASE: ${SECRET_KEY_BASE}
       JWT_SECRET: ${JWT_SECRET}
       INTERNAL_API_KEY: ${INTERNAL_API_KEY}

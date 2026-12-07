@@ -16,6 +16,7 @@ Consume la API Rails descrita en [`../docs/CONTRATO-API.md`](../docs/CONTRATO-AP
 - `expo-location`, `expo-secure-store`, `expo-sqlite`, `expo-file-system`, `expo-image-manipulator`,
   `expo-crypto`, `expo-device`, `@react-native-community/netinfo`
 - `@tanstack/react-query` (datos del servidor) y `zustand` (sesión y cola offline)
+- `@maplibre/maplibre-react-native` v11 (mapa de la geocerca; estilo OpenFreeMap, sin API key)
 - Pruebas: `jest-expo`
 
 ## Requisitos
@@ -79,6 +80,10 @@ estar en la **misma red** y el firewall de Windows debe permitir el puerto 3000.
 > En producción la API debe servirse por **HTTPS**.
 
 `EXPO_PUBLIC_*` se incrusta en el bundle al compilar/servir: si cambias la IP, reinicia `bun run start`.
+
+Opcional: `EXPO_PUBLIC_MAP_STYLE_URL` cambia el estilo del mapa (por defecto OpenFreeMap, sin API key).
+`@maplibre/maplibre-react-native` es nativo: después de instalarlo o actualizarlo hay que recompilar
+(`bunx expo run:android`), no basta con reiniciar el servidor JS.
 
 ## Ejecutar (development build)
 
@@ -150,6 +155,9 @@ El proyecto es *managed* (CNG): **no** se versionan `android/` ni `ios/`; se reg
 ### Geocerca
 
 - La regla es la del servidor: fuera si `distancia > radius_m + min(accuracy_m, 100)`.
+- Si hay avisos de ubicación, el paso *Antes de continuar* muestra un mapa con la geocerca (azul) y tu
+  posición (verde si estás dentro, ámbar si estás fuera), con el margen de precisión del GPS. Sin internet
+  el mapa se oculta y quedan solo los avisos en texto.
 - Para probar "fuera de sede" cambia temporalmente las coordenadas o el radio de la sede en el panel
   `/admin` → Sedes. La app avisa y te deja *Continuar de todos modos*; el servidor rechaza con
   `outside_geofence` y queda registrado.
