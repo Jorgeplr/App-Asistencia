@@ -1,28 +1,46 @@
-<%= form_with model: [:admin, site], class: "stack" do |f| %>
+<%= form_with model: [:admin, site], class: "stack wide" do |f| %>
   <% if site.errors.any? %>
-    <div class="errors"><%= site.errors.full_messages.to_sentence %></div>
+    <div class="errors" role="alert"><%= site.errors.full_messages.to_sentence %></div>
   <% end %>
 
-  <div><%= f.label :name, "Nombre" %><%= f.text_field :name %></div>
-  <div><%= f.label :latitude, "Latitud" %><%= f.text_field :latitude, placeholder: "-2.170998" %></div>
-  <div><%= f.label :longitude, "Longitud" %><%= f.text_field :longitude, placeholder: "-79.922359" %></div>
-  <div><%= f.label :radius_m, "Radio de la geocerca (metros)" %><%= f.number_field :radius_m, min: 1, max: 10000 %></div>
-  <div>
-    <%= f.label :timezone, "Zona horaria" %>
-    <%= f.select :timezone, ActiveSupport::TimeZone.all.map { |zone| zone.tzinfo.name }.uniq.sort %>
-  </div>
-  <div>
-    <span class="field-label" id="site-map-label">Ubicación en el mapa</span>
-    <%= map_tag("site-picker", site_picker_map_config(site), id: "site-map", height: 340,
-                label: "Mapa para ubicar la sede: haz clic o arrastra el marcador") %>
-    <div class="map-tools">
-      <button type="button" class="btn ghost" data-map-locate="site-map"><%= icon("map-pin", size: 16) %><span>Usar mi ubicación</span></button>
-      <span class="muted small">Haz clic en el mapa o arrastra el marcador; la latitud y longitud se llenan solas. El círculo muestra el radio.</span>
+  <div><%= f.label :name, "Nombre" %><%= f.text_field :name, required: true, autocomplete: "off" %></div>
+
+  <section class="map-card" aria-labelledby="site-map-title">
+    <div class="map-card-head">
+      <h3 id="site-map-title"><%= icon("map-pin", size: 18) %>Ubicación y geocerca</h3>
+      <% if maps_enabled? %>
+        <button type="button" class="btn ghost" data-map-locate="site-map">
+          <%= icon("locate-fixed", size: 16) %><span>Usar mi ubicación</span>
+        </button>
+      <% end %>
     </div>
+    <% if maps_enabled? %>
+      <div class="map-search" data-map-search="site-map"></div>
+    <% end %>
+    <%= map_tag("site-picker", site_picker_map_config(site), id: "site-map", height: 400,
+                label: "Mapa para ubicar la sede. Haz clic para colocar el pin; arrástralo o arrastra el borde del círculo para ajustar.") %>
+    <div class="map-card-foot">
+      <%= icon("alert-circle", size: 16) %>
+      <span>Arrastra el pin para mover la sede y el borde del círculo para cambiar el radio. Los campos de abajo se actualizan solos.</span>
+    </div>
+  </section>
+
+  <div class="coords">
+    <div><%= f.label :latitude, "Latitud" %><%= f.text_field :latitude, placeholder: "-2.1709980", inputmode: "decimal", required: true %></div>
+    <div><%= f.label :longitude, "Longitud" %><%= f.text_field :longitude, placeholder: "-79.9223590", inputmode: "decimal", required: true %></div>
+    <div><%= f.label :radius_m, "Radio (metros)" %><%= f.number_field :radius_m, min: 1, max: 10000, step: 1, required: true %></div>
   </div>
+  <p class="muted small" style="margin:-6px 0 0">
+    Se acepta la marcación dentro del radio; el servidor suma la precisión del GPS del celular (hasta 100 m).
+  </p>
 
   <div>
-    <%= f.submit "Guardar" %>
-    <%= link_to "Cancelar", admin_sites_path, class: "btn ghost" %>
+    <%= f.label :timezone, "Zona horaria" %>
+    <%= f.select :timezone, timezone_options(site.timezone) %>
+  </div>
+
+  <div class="actions" style="margin:0">
+    <%= f.submit "Guardar sede", class: "btn lg" %>
+    <%= link_to "Cancelar", admin_sites_path, class: "btn ghost lg" %>
   </div>
 <% end %>

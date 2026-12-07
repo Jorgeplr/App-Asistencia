@@ -114,6 +114,13 @@ module AdminHelper
     REASON_LABELS.fetch(reason, reason)
   end
 
+  # Zonas IANA de Rails más la de la sede. Rails no lista America/Guayaquil (mapea "Quito" a
+  # America/Lima): sin esto, guardar el formulario cambiaba la zona de la sede sin avisar.
+  def timezone_options(current = nil)
+    (ActiveSupport::TimeZone.all.map { |zone| zone.tzinfo.name } + ["America/Guayaquil", current])
+      .compact_blank.uniq.sort
+  end
+
   def local_time(time, zone = nil, format: "%d/%m/%Y %H:%M")
     return "—" if time.nil?
 

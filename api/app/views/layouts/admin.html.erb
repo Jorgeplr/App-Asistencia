@@ -99,6 +99,7 @@
       .tag.face-none { background: var(--neutral-soft); color: var(--neutral); }
 
       /* ---------- Formularios ---------- */
+      form.stack.wide { max-width: 900px; }
       form.stack { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg);
                    padding: 20px; max-width: 640px; display: grid; gap: 16px; box-shadow: var(--shadow-card); }
       form.filters { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 20px;
@@ -191,17 +192,71 @@
       nav.pagy a:not([href]) { color: var(--text-subtle); }
       .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; align-items: start; }
 
-      /* ---------- Mapas (MapsHelper + admin/shared/_map_assets) ---------- */
-      .map { width: 100%; border: 1px solid var(--border); border-radius: var(--r-lg); overflow: hidden; background: var(--surface-muted);
-             box-shadow: var(--shadow-card); display: flex; align-items: center; justify-content: center; color: var(--text-muted); font-size: 14px; }
-      .map.map-ready { display: block; }
-      .map-legend { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 10px 0 0; padding: 0; font-size: 14px; color: var(--text-muted); }
-      .map-legend li { display: inline-flex; align-items: center; gap: 6px; }
-      .map-legend .swatch { width: 12px; height: 12px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px var(--border-strong); }
-      .map-popup { display: grid; gap: 2px; font: 14px/1.4 var(--font-body); color: var(--text-muted); }
-      .map-popup strong { font: 600 15px var(--font-heading); color: var(--text); }
-      .map-popup a { margin-top: 4px; font-weight: 600; }
-      .map-tools { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+      /* ---------- Mapas (Google Maps: MapsHelper + admin/shared/_map_assets) ---------- */
+      .map-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--shadow-card); overflow: hidden; }
+      .map-card-head { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid var(--border); }
+      .map-card-head h3 { margin: 0; font: 600 16px var(--font-heading); display: flex; align-items: center; gap: 8px; }
+      .map-card-head h3 svg { color: var(--primary); }
+      .map-card-foot { padding: 10px 16px; border-top: 1px solid var(--border); color: var(--text-muted); font-size: 14px; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+      .map { position: relative; width: 100%; background: var(--surface-muted); display: flex; flex-direction: column; gap: 10px;
+             align-items: center; justify-content: center; text-align: center; padding: 0; color: var(--text-muted); font-size: 14px; }
+      .map.map-live { display: block; padding: 0; }
+      .map.map-off { padding: 24px; }
+      .map.map-off svg { color: var(--text-subtle); }
+      .map-card > .map { border-radius: 0; }
+      .map-spinner { width: 28px; height: 28px; border-radius: 50%; border: 3px solid var(--border); border-top-color: var(--primary); animation: map-spin .8s linear infinite; }
+      @keyframes map-spin { to { transform: rotate(360deg); } }
+
+      /* Pines: icono + color de estado (el estado nunca depende solo del color) */
+      .map-pin { --pin: var(--primary); width: 28px; height: 28px; border-radius: 50%; background: var(--pin); color: #fff;
+                 display: grid; place-items: center; border: 2px solid #fff; box-shadow: 0 2px 6px rgba(12, 29, 46, .35); transition: transform .15s var(--ease);
+                 translate: 0 50%; /* el centro del pin cae sobre la coordenada (Google ancla abajo al centro) */ }
+      .map-pin-wrap .map-pin { translate: none; }
+      .map-pin svg { width: 15px; height: 15px; stroke-width: 2.5; }
+      .map-pin-lg { width: 36px; height: 36px; }
+      .map-pin-lg svg { width: 18px; height: 18px; }
+      [role=button]:hover > .map-pin, [role=button]:focus-visible > .map-pin, gmp-advanced-marker:hover .map-pin { transform: scale(1.12); }
+      .map-pin-wrap { display: flex; flex-direction: column-reverse; align-items: center; gap: 4px; translate: 0 18px; }
+      .map-pin-label { background: var(--surface); color: var(--text); font: 600 12px var(--font-heading); padding: 2px 8px; border-radius: 999px;
+                       box-shadow: 0 1px 4px rgba(12, 29, 46, .25); white-space: nowrap; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+      .map-cluster { min-width: 38px; height: 38px; padding: 0 8px; border-radius: 999px; background: var(--primary-deep); color: #fff;
+                     display: grid; place-items: center; font: 600 14px var(--font-heading); font-variant-numeric: tabular-nums;
+                     border: 3px solid rgba(255, 255, 255, .9); box-shadow: 0 2px 8px rgba(12, 29, 46, .35); }
+      .map-hint { margin-bottom: 12px; background: rgba(12, 29, 46, .82); color: #fff; padding: 8px 14px; border-radius: 999px; font: 500 14px var(--font-body); }
+
+      /* Popup (InfoWindow) */
+      .map-popup-title { font: 600 16px var(--font-heading); color: var(--text); }
+      .map-popup { display: grid; gap: 6px; justify-items: start; font: 14px/1.45 var(--font-body); color: var(--text); padding-bottom: 2px; }
+      .map-popup .muted { font-size: 13px; }
+      .map-popup-link { min-height: 36px; margin-top: 4px; font-size: 14px; }
+
+      /* Leyenda con filtros por estado */
+      .map-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+      .chip { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border-radius: 999px; cursor: pointer;
+              border: 1.5px solid var(--border); background: var(--surface); color: var(--text); font: 500 14px var(--font-heading); }
+      .chip:hover { background: var(--surface-muted); border-color: var(--border-strong); }
+      .chip .count { font-variant-numeric: tabular-nums; color: var(--text-muted); }
+      .chip .dot { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; color: #fff; }
+      .chip .dot svg { width: 12px; height: 12px; stroke-width: 3; }
+      .chip[aria-pressed=false] { background: var(--surface-muted); color: var(--text-subtle); border-style: dashed; }
+      .chip[aria-pressed=false] .dot { opacity: .4; }
+      .chip.plain { cursor: default; }
+      .chip.plain:hover { background: var(--surface); border-color: var(--border); }
+
+      /* Resumen de ubicación (detalle de marcación) */
+      .geo-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1px; background: var(--border); border-top: 1px solid var(--border); }
+      .geo-stats div { background: var(--surface); padding: 12px 16px; display: grid; gap: 2px; }
+      .geo-stats dt { color: var(--text-muted); font-size: 13px; }
+      .geo-stats dd { margin: 0; font: 600 16px var(--font-heading); font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 6px; }
+      .geo-stats dd.ok { color: var(--success); }
+      .geo-stats dd.bad { color: var(--danger); }
+
+      /* Buscador de Places dentro del formulario de sede */
+      .map-search { padding: 12px 16px; border-bottom: 1px solid var(--border); }
+      .map-search gmp-place-autocomplete { width: 100%; color-scheme: light; }
+      .map-tools { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+      .coords { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+      @media (max-width: 560px) { .coords { grid-template-columns: 1fr; } }
 
       @media (max-width: 760px) {
         .topbar { padding: 8px 16px; gap: 8px 16px; }
@@ -209,7 +264,7 @@
         .user .email { display: none; }
         main { padding: 24px 16px 64px; }
       }
-      @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+      @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } .map-spinner { border-top-color: var(--border-strong); } }
     </style>
     <%= yield :head %>
   </head>

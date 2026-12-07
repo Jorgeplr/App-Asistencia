@@ -1,141 +1,190 @@
-import { Camera, GeoJSONSource, Layer, Map as MapView } from '@maplibre/maplibre-react-native';
-import { useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { memo, useEffect, useMemo, useState } from 'react';
+import { Platform, StyleSheet, View } from 'react-native';
+import MapView, { Circle, Marker, PROVIDER_GOOGLE, type Region } from 'react-native-maps';
 
 import { AppText } from '@/components/AppText';
-import { MAP_STYLE_URL } from '@/config';
-import { boundsOf, circleRing, type GeofenceSite, type LngLatPair } from '@/geo/geofence';
-import { colors, radius, spacing } from '@/theme';
+import { Icon, type IconName } from '@/components/Icon';
+import { boundsOf, checkGeofence, circleRing, type GeofenceSite, type LngLatPair } from '@/geo/geofence';
+import { colors, elevation, radius, spacing } from '@/theme';
 
 interface Props {
   site: GeofenceSite & { name: string };
   /** Posición del empleado y su precisión GPS en metros. */
   position: { latitude: number; longitude: number; accuracy_m: number | null };
-  within: boolean;
   height?: number;
 }
 
+/** Margen alrededor de la geocerca y la posición para que nada quede pegado al borde. */
+const REGION_PADDING = 1.5;
+
 /**
- * Mapa de solo lectura: geocerca de la sede, posición del empleado y su margen de precisión.
- * Es informativo: la geocerca la decide el servidor (AttendanceVerifier).
- * Si el mapa no carga (sin internet), se oculta y queda el aviso en texto.
+ * Mapa de solo lectura (Google Maps en Android, Apple Maps en iOS): geocerca de la sede,
+ * posición del empleado y su margen de precisión. Es informativo: la geocerca la decide
+ * el servidor (AttendanceVerifier). Estado siempre con icono + texto + color.
  */
-export function SiteMap({ site, position, within, height = 220 }: Props) {
-  const [failed, setFailed] = useState(false);
+function SiteMapBase({ site, position, height = 220 }: Props) {
+  const geofence = checkGeofence(site, position.latitude, position.longitude, position.accuracy_m);
+  const within = geofence.within;
+  const tone = within ? colors.success : colors.warning;
+  const accuracy = position.accuracy_m && position.accuracy_m > 0 ? position.accuracy_m : 0;
 
-  const data = useMemo(() => {
-    const fence = circleRing(site, site.radius_m);
-    const me: LngLatPair = [position.longitude, position.latitude];
-    const accuracy = position.accuracy_m && position.accuracy_m > 0 ? circleRing(position, position.accuracy_m) : null;
-    const [w, s, e, n] = boundsOf([...fence, me, ...(accuracy ?? [])]);
+  const region = useMemo<Region>(() => {
+    const points: LngLatPair[] = [
+      ...circleRing(site, site.radius_m, 16),
+      ...circleRing(position, accuracy, 16),
+    ];
+    const [w, s, e, n] = boundsOf(points);
     return {
-      fence: polygon(fence),
-      accuracy: accuracy ? polygon(accuracy) : null,
-      points: {
-        type: 'FeatureCollection' as const,
-        features: [
-          point([site.longitude, site.latitude], 'site'),
-          point(me, 'me'),
-        ],
-      },
-      bounds: [w, s, e, n] as [number, number, number, number],
+      latitude: (s + n) / 2,
+      longitude: (w + e) / 2,
+      latitudeDelta: Math.max((n - s) * REGION_PADDING, 0.002),
+      longitudeDelta: Math.max((e - w) * REGION_PADDING, 0.002),
     };
-  }, [site, position]);
+  }, [site, position, accuracy]);
 
-  if (failed) return null;
+  // Los marcadores con vista propia se dibujan una vez y luego se congelan (rendimiento en Android).
+  const [tracks, setTracks] = useState(true);
+  useEffect(() => {
+    const t = setTimeout(() => setTracks(false), 600);
+    return () => clearTimeout(t);
+  }, []);
 
-  const meColor = within ? colors.success : colors.warning;
+  const statusText = within ? 'Dentro de la geocerca' : 'Fuera de la geocerca';
+  const distance = `${Math.round(geofence.distance_m)} m de ${site.name}`;
 
   return (
     <View
-      style={styles.wrap}
+      style={styles.card}
       accessible
-      accessibilityLabel={`Mapa: tu ubicación ${within ? 'dentro' : 'fuera'} de la geocerca de ${site.name}`}
+      accessibilityRole="image"
+      accessibilityLabel={`Mapa. ${statusText}: estás a ${distance}; el máximo permitido es ${Math.round(geofence.allowed_m)} m.`}
     >
-      <MapView
-        style={{ height }}
-        mapStyle={MAP_STYLE_URL}
-        logo={false}
-        compass={false}
-        attribution
-        dragPan={false}
-        touchZoom={false}
-        doubleTapZoom={false}
-        doubleTapHoldZoom={false}
-        touchRotate={false}
-        touchPitch={false}
-        onDidFailLoadingMap={() => setFailed(true)}
-      >
-        <Camera initialViewState={{ bounds: data.bounds, padding: { top: 32, right: 32, bottom: 32, left: 32 } }} />
-
-        <GeoJSONSource id="fence" data={data.fence}>
-          <Layer type="fill" id="fence-fill" paint={{ 'fill-color': colors.primary, 'fill-opacity': 0.12 }} />
-          <Layer type="line" id="fence-line" paint={{ 'line-color': colors.primary, 'line-width': 2 }} />
-        </GeoJSONSource>
-
-        {data.accuracy ? (
-          <GeoJSONSource id="accuracy" data={data.accuracy}>
-            <Layer type="fill" id="accuracy-fill" paint={{ 'fill-color': meColor, 'fill-opacity': 0.12 }} />
-          </GeoJSONSource>
-        ) : null}
-
-        <GeoJSONSource id="points" data={data.points}>
-          <Layer
-            type="circle"
-            id="points-circle"
-            paint={{
-              'circle-radius': ['match', ['get', 'kind'], 'me', 8, 5],
-              'circle-color': ['match', ['get', 'kind'], 'me', meColor, colors.primary],
-              'circle-stroke-color': colors.surface,
-              'circle-stroke-width': 2,
-            }}
+      <View style={{ height }} importantForAccessibility="no-hide-descendants">
+        <MapView
+          style={StyleSheet.absoluteFill}
+          provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : undefined}
+          initialRegion={region}
+          scrollEnabled={false}
+          zoomEnabled={false}
+          rotateEnabled={false}
+          pitchEnabled={false}
+          toolbarEnabled={false}
+          moveOnMarkerPress={false}
+          showsPointsOfInterests={false}
+          showsCompass={false}
+          loadingEnabled
+          loadingIndicatorColor={colors.primary}
+          loadingBackgroundColor={colors.surfaceMuted}
+        >
+          <Circle
+            center={site}
+            radius={site.radius_m}
+            strokeColor={colors.primary}
+            strokeWidth={2}
+            fillColor="rgba(3, 105, 161, 0.12)"
           />
-        </GeoJSONSource>
-      </MapView>
+          {accuracy > 0 ? (
+            <Circle
+              center={position}
+              radius={accuracy}
+              strokeColor="transparent"
+              fillColor={within ? 'rgba(21, 128, 61, 0.16)' : 'rgba(180, 83, 9, 0.16)'}
+            />
+          ) : null}
+          <Marker coordinate={site} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={tracks}>
+            <Pin icon="business-outline" color={colors.primary} />
+          </Marker>
+          <Marker coordinate={position} anchor={{ x: 0.5, y: 0.5 }} tracksViewChanges={tracks}>
+            <Pin icon="person" color={tone} />
+          </Marker>
+        </MapView>
+
+        <View style={[styles.badge, { borderColor: tone }]}>
+          <Icon name={within ? 'checkmark-circle-outline' : 'alert-circle-outline'} size="sm" color={tone} />
+          <AppText variant="label" style={{ color: tone }}>
+            {statusText}
+          </AppText>
+        </View>
+      </View>
 
       <View style={styles.legend}>
-        <Legend color={colors.primary} text={`${site.name} · radio ${Math.round(site.radius_m)} m`} />
-        <Legend color={meColor} text="Tú" />
+        <Legend icon="business-outline" color={colors.primary} text={`${site.name} · radio ${Math.round(site.radius_m)} m`} />
+        <Legend
+          icon="person"
+          color={tone}
+          text={`Tú · a ${Math.round(geofence.distance_m)} m${accuracy ? ` (±${Math.round(accuracy)} m)` : ''}`}
+        />
       </View>
     </View>
   );
 }
 
-function Legend({ color, text }: { color: string; text: string }) {
+export const SiteMap = memo(SiteMapBase);
+
+function Pin({ icon, color }: { icon: IconName; color: string }) {
+  return (
+    <View style={[styles.pin, { backgroundColor: color }]}>
+      <Icon name={icon} size="sm" color={colors.onPrimary} />
+    </View>
+  );
+}
+
+function Legend({ icon, color, text }: { icon: IconName; color: string; text: string }) {
   return (
     <View style={styles.legendItem}>
-      <View style={[styles.dot, { backgroundColor: color }]} />
-      <AppText variant="caption" tone="muted" numberOfLines={1}>
+      <View style={[styles.legendDot, { backgroundColor: color }]}>
+        <Icon name={icon} size="sm" color={colors.onPrimary} />
+      </View>
+      <AppText variant="caption" tone="muted" style={styles.legendText}>
         {text}
       </AppText>
     </View>
   );
 }
 
-function polygon(ring: LngLatPair[]): GeoJSON.Feature<GeoJSON.Polygon> {
-  return { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [ring] } };
-}
-
-function point(coords: LngLatPair, kind: 'site' | 'me'): GeoJSON.Feature<GeoJSON.Point> {
-  return { type: 'Feature', properties: { kind }, geometry: { type: 'Point', coordinates: coords } };
-}
-
 const styles = StyleSheet.create({
-  wrap: {
-    borderRadius: radius.md,
+  card: {
+    borderRadius: radius.lg,
     overflow: 'hidden',
     borderWidth: 1,
     borderColor: colors.border,
-    backgroundColor: colors.surfaceMuted,
+    backgroundColor: colors.surface,
+    ...elevation.card,
   },
-  legend: {
+  badge: {
+    position: 'absolute',
+    top: spacing.sm,
+    left: spacing.sm,
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    alignItems: 'center',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+    borderRadius: radius.pill,
+    borderWidth: 1,
     backgroundColor: colors.surface,
   },
-  legendItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs, flexShrink: 1 },
-  dot: { width: 10, height: 10, borderRadius: radius.pill },
+  pin: {
+    width: 30,
+    height: 30,
+    borderRadius: radius.pill,
+    borderWidth: 2,
+    borderColor: colors.surface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  legend: {
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.md,
+  },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  legendDot: {
+    width: 24,
+    height: 24,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  legendText: { flex: 1 },
 });

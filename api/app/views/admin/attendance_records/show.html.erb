@@ -8,6 +8,34 @@
   </div>
 <% end %>
 
+<% if @record.google_maps_url %>
+  <section class="map-card" style="margin-bottom:20px" aria-labelledby="record-map-title">
+    <div class="map-card-head">
+      <h3 id="record-map-title"><%= icon("map-pin", size: 18) %>Punto marcado frente a la geocerca de <%= @record.site.name %></h3>
+      <%= link_to @record.google_maps_url, class: "btn ghost", target: "_blank", rel: "noopener" do %>
+        <%= icon("external-link", size: 16) %><span>Abrir en Google Maps</span>
+      <% end %>
+    </div>
+    <%= map_tag("record", record_map_config(@record), height: 400,
+                label: "Mapa: punto marcado frente a la geocerca de #{@record.site.name}") %>
+    <dl class="geo-stats">
+      <div><dt>Distancia a la sede</dt><dd><%= @record.distance_m ? "#{@record.distance_m.round} m" : "—" %></dd></div>
+      <div><dt>Radio de la geocerca</dt><dd><%= @record.site.radius_m %> m</dd></div>
+      <div><dt>Precisión del GPS</dt><dd><%= @record.accuracy_m ? "±#{@record.accuracy_m.round} m" : "—" %></dd></div>
+      <div>
+        <dt>Geocerca</dt>
+        <% if @record.within_geofence.nil? %>
+          <dd>—</dd>
+        <% elsif @record.within_geofence %>
+          <dd class="ok"><%= icon("check-circle", size: 18) %>Dentro</dd>
+        <% else %>
+          <dd class="bad"><%= icon("alert-triangle", size: 18) %>Fuera</dd>
+        <% end %>
+      </div>
+    </dl>
+  </section>
+<% end %>
+
 <div class="grid2">
   <div>
     <% if @record.fingerprint_verification? %>
@@ -55,17 +83,6 @@
   </dl>
 </div>
 
-<% if @record.google_maps_url %>
-  <h2>Ubicación</h2>
-  <%= map_tag("record", record_map_config(@record), height: 380,
-              label: "Mapa: punto marcado frente a la geocerca de #{@record.site.name}") %>
-  <%= map_legend([
-        ["Geocerca de #{@record.site.name} (#{@record.site.radius_m} m)", MapsHelper::SITE_COLOR],
-        ["Punto marcado · #{AdminHelper::STATUS_LABELS.fetch(@record.status, @record.status)}" \
-         "#{@record.accuracy_m ? " (±#{@record.accuracy_m.round} m)" : ""}",
-         MapsHelper::STATUS_COLORS.fetch(@record.status, MapsHelper::SITE_COLOR)]
-      ]) %>
-<% end %>
 
 <% if @record.face_verification? %>
   <h2>Prueba de vida</h2>

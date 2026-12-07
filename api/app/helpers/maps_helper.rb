@@ -1,13 +1,16 @@
-# Mapas del panel (MapLibre GL JS + OpenFreeMap, sin API key).
+# Mapas del panel con Google Maps JavaScript API.
 #
-# El estilo se cambia con MAP_STYLE_URL (MapTiler, Stadia, servidor propio…) sin tocar código.
+# Configuración (.env, nunca en git):
+#   GOOGLE_MAPS_API_KEY  key restringida por referrer HTTP al dominio del panel, con
+#                        Maps JavaScript API y Places API (New) habilitadas.
+#   GOOGLE_MAPS_MAP_ID   Map ID para marcadores avanzados. Vacío = DEMO_MAP_ID (solo pruebas).
+#
 # Los mapas son solo para mostrar: la geocerca la decide AttendanceVerifier en el servidor.
 module MapsHelper
-  MAPLIBRE_VERSION = "5.24.1".freeze
-  # Integridad (SRI) de los archivos exactos de unpkg para esa versión.
-  MAPLIBRE_JS_SRI = "sha384-nXMl9YiLoSG5KBPTFgvxVuIqQQcqIvo0bFrvoEaGJC6r7IibIzF1S36Zbf/sKBtL".freeze
-  MAPLIBRE_CSS_SRI = "sha384-uTttxo/aOKbdE5RlD/SPzSDoDmNvGlUYPjONi2MN/b7c9HPSvW07OIuyP7uL6jxK".freeze
-  DEFAULT_STYLE_URL = "https://tiles.openfreemap.org/styles/liberty".freeze
+  DEMO_MAP_ID = "DEMO_MAP_ID".freeze
+  MARKERCLUSTERER_VERSION = "2.6.2".freeze
+  # Integridad (SRI) del archivo exacto de unpkg para esa versión.
+  MARKERCLUSTERER_SRI = "sha384-EVwzhfwoZgEjEQ2ffmvGXq5cOevVMtRZTog22siWEV3jCmD0BahdPQHx8y/VIhbi".freeze
   # Centro inicial para una sede nueva sin coordenadas (Guayaquil).
   DEFAULT_CENTER = { lat: -2.170998, lng: -79.922359 }.freeze
   # Tope de puntos en el mapa del día, para que el panel siga fluido.
@@ -16,66 +19,83 @@ module MapsHelper
   STATUS_COLORS = {
     "verified" => "#15803D", "pending" => "#0369A1", "flagged" => "#B45309", "rejected" => "#B91C1C"
   }.freeze
+  # El estado nunca se comunica solo con color: cada uno lleva su icono.
+  STATUS_GLYPHS = {
+    "verified" => "check", "pending" => "clock", "flagged" => "alert-triangle", "rejected" => "x"
+  }.freeze
   SITE_COLOR = "#0369A1".freeze
 
-  def map_style_url
-    ENV["MAP_STYLE_URL"].presence || DEFAULT_STYLE_URL
+  def google_maps_api_key
+    ENV["GOOGLE_MAPS_API_KEY"].presence
   end
 
-  def maplibre_url(file)
-    "https://unpkg.com/maplibre-gl@#{MAPLIBRE_VERSION}/dist/#{file}"
+  def google_maps_map_id
+    ENV["GOOGLE_MAPS_MAP_ID"].presence || DEMO_MAP_ID
+  end
+
+  def maps_enabled?
+    google_maps_api_key.present?
+  end
+
+  def google_maps_script_url
+    params = {
+      key: google_maps_api_key, v: "weekly", libraries: "marker,places,geometry",
+      language: "es", region: "EC", loading: "async", callback: "AdminMaps.boot"
+    }
+    "https://maps.googleapis.com/maps/api/js?#{params.to_query}"
+  end
+
+  def markerclusterer_url
+    "https://unpkg.com/@googlemaps/markerclusterer@#{MARKERCLUSTERER_VERSION}/dist/index.min.js"
   end
 
   # Contenedor de un mapa. `kind`: site-picker | record | overview (ver admin/shared/_map_assets).
-  def map_tag(kind, config, label:, height: 360, id: nil)
-    include_map_assets
-    tag.div("Cargando mapa…",
-            id: id, class: "map", style: "height: #{height.to_i}px", role: "region", "aria-label": label,
-            data: { map: kind, map_config: config.merge(style: map_style_url).to_json })
+  # Sin key configurada se muestra un aviso en lugar del mapa.
+  def map_tag(kind, config, label:, height: 380, id: nil)
+    include_map_assets if maps_enabled?
+    placeholder = if maps_enabled?
+      safe_join([tag.span(class: "map-spinner", "aria-hidden": true), tag.span("Cargando mapa…")])
+    else
+      safe_join([icon("map", size: 22), tag.span("Mapa no disponible: falta configurar GOOGLE_MAPS_API_KEY.")])
+    end
+    tag.div(placeholder,
+            id: id, class: token_list("map", "map-off" => !maps_enabled?), style: "height: #{height.to_i}px",
+            role: "region", "aria-label": label,
+            data: { map: kind, map_config: config.merge(map_id: google_maps_map_id).to_json })
   end
 
-  def map_legend(items)
-    tag.ul(class: "map-legend") do
-      safe_join(items.map do |text, color|
-        tag.li { safe_join([tag.span(class: "swatch", style: "background: #{color}"), tag.span(text)]) }
-      end)
-    end
+  def status_counts_for(records)
+    counts = STATUS_COLORS.keys.index_with(0)
+    records.each { |record| counts[record.status] += 1 if counts.key?(record.status) }
+    counts
   end
 
   def site_geo(site)
     { name: site.name, lat: site.latitude&.to_f, lng: site.longitude&.to_f, radius: site.radius_m.to_i }
   end
 
-  # Formulario de sede: marcador movible que escribe en los campos de latitud/longitud.
+  # Formulario de sede: marcador movible, buscador de direcciones y círculo editable.
   def site_picker_map_config(site)
     {
       site: site_geo(site),
       default_center: DEFAULT_CENTER,
       fields: { lat: "site_latitude", lng: "site_longitude", radius: "site_radius_m" },
-      site_color: SITE_COLOR
+      radius_max: 10_000
     }
   end
 
-  # Detalle de marcación: geocerca de la sede, punto marcado y su precisión GPS.
+  # Detalle de marcación: geocerca de la sede, punto marcado, precisión GPS y la línea entre ambos.
   def record_map_config(record)
-    {
-      sites: [site_geo(record.site)],
-      points: [record_point(record, popup: false)],
-      site_color: SITE_COLOR
-    }
+    { sites: [site_geo(record.site)], points: [record_point(record, popup: false)], link_line: true }
   end
 
-  # Dashboard: todas las sedes y las marcaciones de hoy, con color por estado.
-  def overview_map_config(sites, records)
+  # Dashboard y listado de sedes: todas las sedes y (opcional) las marcaciones de hoy.
+  def overview_map_config(sites, records = [])
     {
       sites: sites.map { |site| site_geo(site) },
       points: records.map { |record| record_point(record, popup: true) },
-      site_color: SITE_COLOR
+      cluster: true
     }
-  end
-
-  def status_legend
-    map_legend(STATUS_COLORS.map { |status, color| [AdminHelper::STATUS_LABELS.fetch(status, status), color] })
   end
 
   private
@@ -89,18 +109,16 @@ module MapsHelper
 
   def record_point(record, popup:)
     point = {
-      lat: record.latitude.to_f, lng: record.longitude.to_f,
-      accuracy: record.accuracy_m&.round(1), color: STATUS_COLORS.fetch(record.status, SITE_COLOR)
+      lat: record.latitude.to_f, lng: record.longitude.to_f, accuracy: record.accuracy_m&.round(1),
+      status: record.status, label: AdminHelper::STATUS_LABELS.fetch(record.status, record.status)
     }
     return point unless popup
 
     point.merge(
       title: record.employee.full_name,
-      lines: [
-        "#{AdminHelper::KIND_LABELS.fetch(record.kind, record.kind)} · #{local_time(record.captured_at, record.time_zone, format: "%H:%M")}",
-        AdminHelper::STATUS_LABELS.fetch(record.status, record.status),
-        (record.distance_m ? "A #{record.distance_m.round} m de #{record.site.name}" : record.site.name)
-      ],
+      subtitle: "#{AdminHelper::KIND_LABELS.fetch(record.kind, record.kind)} · " \
+                "#{local_time(record.captured_at, record.time_zone, format: '%H:%M')}",
+      detail: (record.distance_m ? "A #{record.distance_m.round} m de #{record.site.name}" : record.site.name),
       url: admin_attendance_record_path(record)
     )
   end

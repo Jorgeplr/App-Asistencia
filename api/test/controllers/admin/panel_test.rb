@@ -196,4 +196,13 @@ class Admin::PanelTest < ActionDispatch::IntegrationTest
     assert_select ".nav-badge", "1"
     assert_select ".queue-item .thumbs img", 3
   end
+
+  test "site form keeps America/Guayaquil selected (Rails does not list it)" do
+    site = @employee.site
+    site.update!(timezone: "America/Guayaquil")
+    sign_in
+    get edit_admin_site_path(site)
+    assert_response :success
+    assert_select "select#site_timezone option[selected][value='America/Guayaquil']"
+  end
 end

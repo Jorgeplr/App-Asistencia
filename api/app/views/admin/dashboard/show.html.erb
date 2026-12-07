@@ -30,17 +30,36 @@
 
 <% if @sites.any? %>
   <h2>Mapa de hoy</h2>
-  <%= map_tag("overview", overview_map_config(@sites.map { |row| row[:site] }, @map_records), height: 420,
-              label: "Mapa de las sedes y las marcaciones de hoy") %>
-  <%= status_legend %>
-  <p class="muted small">
-    <% if @map_records.empty? %>
-      Aún no hay marcaciones con ubicación hoy.
-    <% else %>
-      <%= @map_records.size %> marcaciones con ubicación<%= " (se muestran las #{MapsHelper::OVERVIEW_LIMIT} más recientes)" if @map_records.size >= MapsHelper::OVERVIEW_LIMIT %>.
-      Toca un punto para ver el detalle. Los círculos azules son las geocercas.
-    <% end %>
-  </p>
+  <section class="map-card" data-map-scope aria-labelledby="day-map-title">
+    <div class="map-card-head">
+      <h3 id="day-map-title"><%= icon("map", size: 18) %>Sedes y marcaciones de hoy</h3>
+      <% if maps_enabled? && @map_records.any? %>
+        <div class="map-filters" role="group" aria-label="Mostrar u ocultar marcaciones por estado">
+          <% status_counts_for(@map_records).each do |status, count| %>
+            <button type="button" class="chip" data-map-filter="<%= status %>" aria-pressed="true">
+              <span class="dot" style="background: <%= MapsHelper::STATUS_COLORS[status] %>"><%= icon(MapsHelper::STATUS_GLYPHS[status], size: 12) %></span>
+              <%= AdminHelper::STATUS_LABELS[status] %> <span class="count"><%= count %></span>
+            </button>
+          <% end %>
+        </div>
+      <% end %>
+      <% if maps_enabled? %>
+        <button type="button" class="btn ghost" data-map-fit><%= icon("maximize", size: 16) %><span>Ver todo</span></button>
+      <% end %>
+    </div>
+    <%= map_tag("overview", overview_map_config(@sites.map { |row| row[:site] }, @map_records), height: 460,
+                label: "Mapa de las sedes y las marcaciones de hoy") %>
+    <div class="map-card-foot">
+      <% if @map_records.empty? %>
+        <span>Aún no hay marcaciones con ubicación hoy. Los círculos azules son las geocercas de cada sede.</span>
+      <% else %>
+        <span>
+          <%= @map_records.size %> marcaciones con ubicación<%= " (se muestran las #{MapsHelper::OVERVIEW_LIMIT} más recientes)" if @map_records.size >= MapsHelper::OVERVIEW_LIMIT %>.
+          Selecciona un punto para ver el detalle; los números agrupan marcaciones cercanas.
+        </span>
+      <% end %>
+    </div>
+  </section>
 <% end %>
 
 <h2>Entradas de hoy por sede</h2>

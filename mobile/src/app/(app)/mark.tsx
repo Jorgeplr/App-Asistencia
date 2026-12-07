@@ -288,11 +288,7 @@ export default function MarkScreen() {
           }
         >
           {site ? (
-            <SiteMap
-              site={site}
-              position={phase.fix}
-              within={checkGeofence(site, phase.fix.latitude, phase.fix.longitude, phase.fix.accuracy_m).within}
-            />
+            <SiteMap site={site} position={phase.fix} />
           ) : null}
           {phase.warnings.map((w) => (
             <Notice key={w} tone="warning" text={w} />

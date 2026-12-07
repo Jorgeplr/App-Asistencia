@@ -45,7 +45,7 @@ export function checkGeofence(
   return { within: distance_m <= allowed_m, distance_m, allowed_m };
 }
 
-/** Coordenada en orden GeoJSON/MapLibre: `[longitud, latitud]`. */
+/** Coordenada en orden GeoJSON: `[longitud, latitud]`. */
 export type LngLatPair = [number, number];
 
 /**
