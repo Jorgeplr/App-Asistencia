@@ -3,21 +3,21 @@ import { Fragment, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { consent } from '@/api/endpoints';
-import { useAuthStore } from '@/auth/store';
-import { AppText } from '@/components/AppText';
-import { Button } from '@/components/Button';
-import { Card, Notice } from '@/components/Card';
-import { Divider } from '@/components/Divider';
-import { Icon } from '@/components/Icon';
-import { IconTile } from '@/components/IconTile';
-import { enterUp } from '@/components/motion';
-import { Screen } from '@/components/Screen';
-import { StepIndicator } from '@/components/StepIndicator';
-import { CONSENT_VERSION } from '@/config';
-import { BIOMETRIC_POLICY as SECTIONS } from '@/content/biometricPolicy';
-import { errorMessage } from '@/texts';
-import { colors, MIN_TOUCH, radius, spacing } from '@/theme';
+import { consent } from '@/shared/api/endpoints';
+import { useAuthStore } from '@/features/auth/store';
+import { AppText } from '@/shared/ui/components/AppText';
+import { Button } from '@/shared/ui/components/Button';
+import { Card, Notice } from '@/shared/ui/components/Card';
+import { Divider } from '@/shared/ui/components/Divider';
+import { Icon } from '@/shared/ui/components/Icon';
+import { IconTile } from '@/shared/ui/components/IconTile';
+import { enterUp } from '@/shared/ui/components/motion';
+import { Screen } from '@/shared/ui/components/Screen';
+import { StepIndicator } from '@/shared/ui/components/StepIndicator';
+import { CONSENT_VERSION } from '@/shared/config';
+import { BIOMETRIC_POLICY as SECTIONS } from '@/features/biometrics/biometricPolicy';
+import { errorMessage } from '@/shared/texts';
+import { colors, MIN_TOUCH, radius, spacing } from '@/shared/ui/theme';
 
 const CHECK_TEXT =
   'He leído y acepto el tratamiento de mis datos biométricos para el control de asistencia.';

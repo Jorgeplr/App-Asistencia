@@ -9,44 +9,44 @@ import { ActivityIndicator, Linking, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { isApiError } from '@/api/client';
-import { createAttendance } from '@/api/endpoints';
-import type { AttendanceKind, AttendancePayload, AttendanceRecord, BiometricResult, Site } from '@/api/types';
-import { useAuthStore } from '@/auth/store';
-import { confirmWithBiometrics, getBiometricAvailability, openBiometricSettings } from '@/biometric/biometrics';
-import { BIOMETRIC_FAILURE_TEXT, BiometricError, type BiometricFailure } from '@/biometric/errors';
-import { CameraPermissionGate } from '@/camera/CameraPermissionGate';
-import { FaceCamera, type FaceCameraHandle } from '@/camera/FaceCamera';
-import { OvalOverlay } from '@/camera/OvalOverlay';
-import { AppText } from '@/components/AppText';
-import { Button } from '@/components/Button';
-import { Card, Notice } from '@/components/Card';
-import { Divider } from '@/components/Divider';
-import { Icon, type IconName } from '@/components/Icon';
-import { IconButton } from '@/components/IconButton';
-import { IconTile } from '@/components/IconTile';
-import { InfoRow } from '@/components/InfoRow';
-import { enterFade, enterUp } from '@/components/motion';
-import { Screen } from '@/components/Screen';
-import { STATUS_VISUAL, StatusChip, type ChipStatus } from '@/components/StatusChip';
-import { checkGeofence } from '@/geo/geofence';
+import { isApiError } from '@/shared/api/client';
+import { createAttendance } from '@/shared/api/endpoints';
+import type { AttendanceKind, AttendancePayload, AttendanceRecord, BiometricResult, Site } from '@/shared/api/types';
+import { useAuthStore } from '@/features/auth/store';
+import { confirmWithBiometrics, getBiometricAvailability, openBiometricSettings } from '@/features/biometrics/biometrics';
+import { BIOMETRIC_FAILURE_TEXT, BiometricError, type BiometricFailure } from '@/features/biometrics/errors';
+import { CameraPermissionGate } from '@/features/face/camera/CameraPermissionGate';
+import { FaceCamera, type FaceCameraHandle } from '@/features/face/camera/FaceCamera';
+import { OvalOverlay } from '@/features/face/camera/OvalOverlay';
+import { AppText } from '@/shared/ui/components/AppText';
+import { Button } from '@/shared/ui/components/Button';
+import { Card, Notice } from '@/shared/ui/components/Card';
+import { Divider } from '@/shared/ui/components/Divider';
+import { Icon, type IconName } from '@/shared/ui/components/Icon';
+import { IconButton } from '@/shared/ui/components/IconButton';
+import { IconTile } from '@/shared/ui/components/IconTile';
+import { InfoRow } from '@/shared/ui/components/InfoRow';
+import { enterFade, enterUp } from '@/shared/ui/components/motion';
+import { Screen } from '@/shared/ui/components/Screen';
+import { STATUS_VISUAL, StatusChip, type ChipStatus } from '@/shared/ui/components/StatusChip';
+import { checkGeofence } from '@/features/location/geofence';
 import {
   ensureLocationPermission,
   getGpsFix,
   LocationError,
   type GpsFix,
   type PermissionResult,
-} from '@/geo/location';
-import { SiteMap } from '@/geo/SiteMap';
+} from '@/features/location/location';
+import { SiteMap } from '@/features/location/SiteMap';
 import {
   LivenessChallenge,
   type ChallengeSnapshot,
   type FaceSample,
   type LivenessStep as ChallengeStep,
-} from '@/liveness/challenge';
-import { useQueueStore } from '@/offline/store';
-import { errorMessage, formatTime, isoWithOffset, KIND_LABEL, rejectionText } from '@/texts';
-import { colors, radius, spacing, type Tone } from '@/theme';
+} from '@/features/face/liveness/challenge';
+import { useQueueStore } from '@/features/attendance/offline/store';
+import { errorMessage, formatTime, isoWithOffset, KIND_LABEL, rejectionText } from '@/shared/texts';
+import { colors, radius, spacing, type Tone } from '@/shared/ui/theme';
 
 const KIND_ICON: Record<AttendanceKind, IconName> = {
   check_in: 'log-in-outline',

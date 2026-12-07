@@ -1,6 +1,6 @@
 import { Stack } from 'expo-router';
 
-import { useOfflineAutoSync } from '@/offline/store';
+import { useOfflineAutoSync } from '@/features/attendance/offline/store';
 
 export default function AppLayout() {
   // Sincroniza la cola offline al montar, al reconectar y al volver a primer plano.

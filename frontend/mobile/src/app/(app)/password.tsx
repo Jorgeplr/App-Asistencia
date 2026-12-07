@@ -3,25 +3,25 @@ import { useRef, useState, type ComponentRef } from 'react';
 import { Alert, StyleSheet, TextInput, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { isApiError } from '@/api/client';
-import { changePassword } from '@/api/endpoints';
+import { isApiError } from '@/shared/api/client';
+import { changePassword } from '@/shared/api/endpoints';
 import {
   canSubmitPassword,
   checkPasswordRules,
   PASSWORD_RULE_TEXT,
   PASSWORD_SERVER_ERROR,
   type PasswordRule,
-} from '@/auth/passwordRules';
-import { tokenStore } from '@/auth/tokens';
-import { AppText } from '@/components/AppText';
-import { Button } from '@/components/Button';
-import { Card, Notice } from '@/components/Card';
-import { Icon } from '@/components/Icon';
-import { enterUp } from '@/components/motion';
-import { Screen } from '@/components/Screen';
-import { TextField } from '@/components/TextField';
-import { errorMessage } from '@/texts';
-import { colors, spacing } from '@/theme';
+} from '@/features/auth/passwordRules';
+import { tokenStore } from '@/shared/api/tokens';
+import { AppText } from '@/shared/ui/components/AppText';
+import { Button } from '@/shared/ui/components/Button';
+import { Card, Notice } from '@/shared/ui/components/Card';
+import { Icon } from '@/shared/ui/components/Icon';
+import { enterUp } from '@/shared/ui/components/motion';
+import { Screen } from '@/shared/ui/components/Screen';
+import { TextField } from '@/shared/ui/components/TextField';
+import { errorMessage } from '@/shared/texts';
+import { colors, spacing } from '@/shared/ui/theme';
 
 type FieldErrors = { current?: string; next?: string; form?: string };
 

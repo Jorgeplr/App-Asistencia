@@ -4,23 +4,23 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import type { AttendanceKind } from '@/api/types';
-import { useAuthStore } from '@/auth/store';
-import { useMe } from '@/auth/useMe';
-import { AppText, type TextTone } from '@/components/AppText';
-import { Avatar } from '@/components/Avatar';
-import { Button } from '@/components/Button';
-import { Card, Notice } from '@/components/Card';
-import { Icon, type IconName } from '@/components/Icon';
-import { IconTile } from '@/components/IconTile';
-import { InfoRow } from '@/components/InfoRow';
-import { enterUp } from '@/components/motion';
-import { Screen } from '@/components/Screen';
-import { STATUS_VISUAL, StatusChip } from '@/components/StatusChip';
-import { effectiveNextKind } from '@/offline/nextKind';
-import { useQueueStore } from '@/offline/store';
-import { formatDateTime, formatLongDate, greeting, KIND_LABEL, rejectionText } from '@/texts';
-import { colors, elevation, radius, spacing, type Tone } from '@/theme';
+import type { AttendanceKind } from '@/shared/api/types';
+import { useAuthStore } from '@/features/auth/store';
+import { useMe } from '@/features/auth/useMe';
+import { AppText, type TextTone } from '@/shared/ui/components/AppText';
+import { Avatar } from '@/shared/ui/components/Avatar';
+import { Button } from '@/shared/ui/components/Button';
+import { Card, Notice } from '@/shared/ui/components/Card';
+import { Icon, type IconName } from '@/shared/ui/components/Icon';
+import { IconTile } from '@/shared/ui/components/IconTile';
+import { InfoRow } from '@/shared/ui/components/InfoRow';
+import { enterUp } from '@/shared/ui/components/motion';
+import { Screen } from '@/shared/ui/components/Screen';
+import { STATUS_VISUAL, StatusChip } from '@/shared/ui/components/StatusChip';
+import { effectiveNextKind } from '@/features/attendance/offline/nextKind';
+import { useQueueStore } from '@/features/attendance/offline/store';
+import { formatDateTime, formatLongDate, greeting, KIND_LABEL, rejectionText } from '@/shared/texts';
+import { colors, elevation, radius, spacing, type Tone } from '@/shared/ui/theme';
 
 const KIND_ICON: Record<AttendanceKind, IconName> = {
   check_in: 'log-in-outline',

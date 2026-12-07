@@ -4,8 +4,8 @@ import type { ComponentProps } from 'react';
 import { StyleSheet, type ColorValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useQueueStore } from '@/offline/store';
-import { colors, icon, spacing, tabBar } from '@/theme';
+import { useQueueStore } from '@/features/attendance/offline/store';
+import { colors, icon, spacing, tabBar } from '@/shared/ui/theme';
 
 type IoniconName = ComponentProps<typeof Ionicons>['name'];
 

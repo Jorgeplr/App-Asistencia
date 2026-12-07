@@ -2,19 +2,19 @@ import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { useAuthStore } from '@/auth/store';
-import { Accordion } from '@/components/Accordion';
-import { AppText } from '@/components/AppText';
-import { Card, Notice } from '@/components/Card';
-import { IconTile } from '@/components/IconTile';
-import { Badge, ListSection, SettingsRow } from '@/components/ListSection';
-import { enterUp } from '@/components/motion';
-import { Screen } from '@/components/Screen';
-import { CONSENT_VERSION } from '@/config';
-import { BIOMETRIC_POLICY } from '@/content/biometricPolicy';
-import { FACE_STATUS_VISUAL } from '@/content/faceStatus';
-import { formatDateTime } from '@/texts';
-import { spacing } from '@/theme';
+import { useAuthStore } from '@/features/auth/store';
+import { Accordion } from '@/shared/ui/components/Accordion';
+import { AppText } from '@/shared/ui/components/AppText';
+import { Card, Notice } from '@/shared/ui/components/Card';
+import { IconTile } from '@/shared/ui/components/IconTile';
+import { Badge, ListSection, SettingsRow } from '@/shared/ui/components/ListSection';
+import { enterUp } from '@/shared/ui/components/motion';
+import { Screen } from '@/shared/ui/components/Screen';
+import { CONSENT_VERSION } from '@/shared/config';
+import { BIOMETRIC_POLICY } from '@/features/biometrics/biometricPolicy';
+import { FACE_STATUS_VISUAL } from '@/features/face/faceStatus';
+import { formatDateTime } from '@/shared/texts';
+import { spacing } from '@/shared/ui/theme';
 
 export default function BiometricsScreen() {
   const router = useRouter();

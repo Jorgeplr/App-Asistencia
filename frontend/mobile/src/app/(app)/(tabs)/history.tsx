@@ -3,17 +3,17 @@ import { useMemo } from 'react';
 import { ActivityIndicator, Alert, RefreshControl, SectionList, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { listAttendance } from '@/api/endpoints';
-import type { AttendanceKind, AttendanceRecord } from '@/api/types';
-import { AppText, type TextTone } from '@/components/AppText';
-import { Button } from '@/components/Button';
-import { Notice } from '@/components/Card';
-import { EmptyState } from '@/components/EmptyState';
-import { Icon, type IconName } from '@/components/Icon';
-import { IconTile } from '@/components/IconTile';
-import { ScreenHeader } from '@/components/ScreenHeader';
-import { STATUS_VISUAL, StatusChip, type ChipStatus } from '@/components/StatusChip';
-import { useQueueStore } from '@/offline/store';
+import { listAttendance } from '@/shared/api/endpoints';
+import type { AttendanceKind, AttendanceRecord } from '@/shared/api/types';
+import { AppText, type TextTone } from '@/shared/ui/components/AppText';
+import { Button } from '@/shared/ui/components/Button';
+import { Notice } from '@/shared/ui/components/Card';
+import { EmptyState } from '@/shared/ui/components/EmptyState';
+import { Icon, type IconName } from '@/shared/ui/components/Icon';
+import { IconTile } from '@/shared/ui/components/IconTile';
+import { ScreenHeader } from '@/shared/ui/components/ScreenHeader';
+import { STATUS_VISUAL, StatusChip, type ChipStatus } from '@/shared/ui/components/StatusChip';
+import { useQueueStore } from '@/features/attendance/offline/store';
 import {
   dayLabel,
   errorMessage,
@@ -23,8 +23,8 @@ import {
   rejectionText,
   storedErrorText,
   ymd,
-} from '@/texts';
-import { colors, radius, spacing, type Tone } from '@/theme';
+} from '@/shared/texts';
+import { colors, radius, spacing, type Tone } from '@/shared/ui/theme';
 
 const HISTORY_DAYS = 31;
 

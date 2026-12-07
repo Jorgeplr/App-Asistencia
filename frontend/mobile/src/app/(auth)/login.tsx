@@ -2,21 +2,21 @@ import { useRef, useState, type ComponentRef } from 'react';
 import { Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { isApiError } from '@/api/client';
-import { identifierProblem, normalizeIdentifier, suggestEmailFix } from '@/auth/identifier';
-import { useAuthStore } from '@/auth/store';
-import { AppText } from '@/components/AppText';
-import { BrandMark } from '@/components/BrandMark';
-import { Button } from '@/components/Button';
-import { Card, Notice } from '@/components/Card';
-import { Icon, type IconName } from '@/components/Icon';
-import { enterUp } from '@/components/motion';
-import { Screen } from '@/components/Screen';
-import { ScreenHeader } from '@/components/ScreenHeader';
-import { TextField } from '@/components/TextField';
-import { useKeyboardVisible } from '@/hooks/useKeyboardVisible';
-import { errorMessage } from '@/texts';
-import { colors, elevation, radius, spacing } from '@/theme';
+import { isApiError } from '@/shared/api/client';
+import { identifierProblem, normalizeIdentifier, suggestEmailFix } from '@/features/auth/identifier';
+import { useAuthStore } from '@/features/auth/store';
+import { AppText } from '@/shared/ui/components/AppText';
+import { BrandMark } from '@/shared/ui/components/BrandMark';
+import { Button } from '@/shared/ui/components/Button';
+import { Card, Notice } from '@/shared/ui/components/Card';
+import { Icon, type IconName } from '@/shared/ui/components/Icon';
+import { enterUp } from '@/shared/ui/components/motion';
+import { Screen } from '@/shared/ui/components/Screen';
+import { ScreenHeader } from '@/shared/ui/components/ScreenHeader';
+import { TextField } from '@/shared/ui/components/TextField';
+import { useKeyboardVisible } from '@/shared/hooks/useKeyboardVisible';
+import { errorMessage } from '@/shared/texts';
+import { colors, elevation, radius, spacing } from '@/shared/ui/theme';
 
 /** Ancho a partir del cual el login usa dos columnas (tablets, plegables abiertos). */
 const WIDE_BREAKPOINT = 840;

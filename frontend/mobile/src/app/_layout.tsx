@@ -11,13 +11,13 @@ import { useEffect, useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { isApiError } from '@/api/client';
-import { useAuthStore } from '@/auth/store';
-import { useMe } from '@/auth/useMe';
-import { Button } from '@/components/Button';
-import { EmptyState } from '@/components/EmptyState';
-import { errorMessage } from '@/texts';
-import { colors, spacing } from '@/theme';
+import { isApiError } from '@/shared/api/client';
+import { useAuthStore } from '@/features/auth/store';
+import { useMe } from '@/features/auth/useMe';
+import { Button } from '@/shared/ui/components/Button';
+import { EmptyState } from '@/shared/ui/components/EmptyState';
+import { errorMessage } from '@/shared/texts';
+import { colors, spacing } from '@/shared/ui/theme';
 
 void SplashScreen.preventAutoHideAsync();
 
