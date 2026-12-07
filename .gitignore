@@ -8,6 +8,6 @@ node_modules/
 __pycache__/
 .pytest_cache/
 *.pyc
-face-service/models/*.onnx
-face-service/tests/fixtures/private/
-api/storage/
+backend/face-service/models/*.onnx
+backend/face-service/tests/fixtures/private/
+backend/api/storage/
