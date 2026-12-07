@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { consent } from '@/shared/api/endpoints';
-import { useAuthStore } from '@/features/auth/store';
+import { useAuthStore } from '@/features/auth';
 import { AppText } from '@/shared/ui/components/AppText';
 import { Button } from '@/shared/ui/components/Button';
 import { Card, Notice } from '@/shared/ui/components/Card';
@@ -15,7 +15,7 @@ import { enterUp } from '@/shared/ui/components/motion';
 import { Screen } from '@/shared/ui/components/Screen';
 import { StepIndicator } from '@/shared/ui/components/StepIndicator';
 import { CONSENT_VERSION } from '@/shared/config';
-import { BIOMETRIC_POLICY as SECTIONS } from '@/features/biometrics/biometricPolicy';
+import { BIOMETRIC_POLICY as SECTIONS } from '@/features/biometrics';
 import { errorMessage } from '@/shared/texts';
 import { colors, MIN_TOUCH, radius, spacing } from '@/shared/ui/theme';
 

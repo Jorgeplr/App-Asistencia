@@ -8,20 +8,19 @@ import { Linking } from 'react-native';
 import { isApiError } from '@/shared/api/client';
 import { createAttendance } from '@/shared/api/endpoints';
 import type { AttendanceKind, AttendancePayload, Site } from '@/shared/api/types';
-import { useAuthStore } from '@/features/auth/store';
+import { useAuthStore } from '@/features/auth';
 import { AppText } from '@/shared/ui/components/AppText';
 import { Button } from '@/shared/ui/components/Button';
 import { Notice } from '@/shared/ui/components/Card';
-import { checkGeofence } from '@/features/location/geofence';
+import { checkGeofence , SiteMap } from '@/features/location';
 import {
   ensureLocationPermission,
   getGpsFix,
   LocationError,
   type GpsFix,
   type PermissionResult,
-} from '@/features/location/location';
-import { SiteMap } from '@/features/location/SiteMap';
-import { useQueueStore } from '@/features/attendance/offline/store';
+} from '@/features/location';
+import { useQueueStore } from '../offline/store';
 import { errorMessage } from '@/shared/texts';
 
 import { BiometricStep } from '../components/mark/BiometricStep';

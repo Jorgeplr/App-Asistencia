@@ -12,8 +12,7 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { isApiError } from '@/shared/api/client';
-import { useAuthStore } from '@/features/auth/store';
-import { useMe } from '@/features/auth/useMe';
+import { useAuthStore , useMe } from '@/features/auth';
 import { Button } from '@/shared/ui/components/Button';
 import { EmptyState } from '@/shared/ui/components/EmptyState';
 import { errorMessage } from '@/shared/texts';

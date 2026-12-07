@@ -1,6 +1,6 @@
-import { poseHint } from '@/features/face/liveness/poses';
-import { ML_KIT_YAW_SIGN, toUserYaw } from '@/features/face/liveness/yaw';
-import { effectiveNextKind } from '@/features/attendance/offline/nextKind';
+import { poseHint } from '../../liveness/poses';
+import { ML_KIT_YAW_SIGN, toUserYaw } from '../../liveness/yaw';
+import { effectiveNextKind } from '@/features/attendance';
 
 import { toFaceSample, type DetectedFace } from '../faceSample';
 

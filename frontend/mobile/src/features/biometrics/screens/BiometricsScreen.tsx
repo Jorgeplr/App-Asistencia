@@ -2,7 +2,7 @@ import { useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { useAuthStore } from '@/features/auth/store';
+import { useAuthStore } from '@/features/auth';
 import { Accordion } from '@/shared/ui/components/Accordion';
 import { AppText } from '@/shared/ui/components/AppText';
 import { Card, Notice } from '@/shared/ui/components/Card';
@@ -11,8 +11,8 @@ import { Badge, ListSection, SettingsRow } from '@/shared/ui/components/ListSect
 import { enterUp } from '@/shared/ui/components/motion';
 import { Screen } from '@/shared/ui/components/Screen';
 import { CONSENT_VERSION } from '@/shared/config';
-import { BIOMETRIC_POLICY } from '@/features/biometrics/biometricPolicy';
-import { FACE_STATUS_VISUAL } from '@/features/face/faceStatus';
+import { BIOMETRIC_POLICY } from '../biometricPolicy';
+import { FACE_STATUS_VISUAL } from '@/features/face';
 import { formatDateTime } from '@/shared/texts';
 import { spacing } from '@/shared/ui/theme';
 

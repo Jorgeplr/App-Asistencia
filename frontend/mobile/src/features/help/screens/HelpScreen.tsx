@@ -4,14 +4,14 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { useAuthStore } from '@/features/auth/store';
+import { useAuthStore } from '@/features/auth';
 import { Accordion } from '@/shared/ui/components/Accordion';
 import { AppText } from '@/shared/ui/components/AppText';
 import { ListSection, SettingsRow } from '@/shared/ui/components/ListSection';
 import { enterUp } from '@/shared/ui/components/motion';
 import { Screen } from '@/shared/ui/components/Screen';
 import { API_URL } from '@/shared/config';
-import { helpFaq } from '@/features/help/helpFaq';
+import { helpFaq } from '../helpFaq';
 import { getDeviceId } from '@/shared/device/deviceId';
 import { spacing } from '@/shared/ui/theme';
 

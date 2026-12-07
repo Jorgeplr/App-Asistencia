@@ -3,8 +3,8 @@ import { Pressable, StyleSheet, TextInput, useWindowDimensions, View } from 'rea
 import Animated from 'react-native-reanimated';
 
 import { isApiError } from '@/shared/api/client';
-import { identifierProblem, normalizeIdentifier, suggestEmailFix } from '@/features/auth/identifier';
-import { useAuthStore } from '@/features/auth/store';
+import { identifierProblem, normalizeIdentifier, suggestEmailFix } from '../identifier';
+import { useAuthStore } from '../store';
 import { AppText } from '@/shared/ui/components/AppText';
 import { BrandMark } from '@/shared/ui/components/BrandMark';
 import { Button } from '@/shared/ui/components/Button';

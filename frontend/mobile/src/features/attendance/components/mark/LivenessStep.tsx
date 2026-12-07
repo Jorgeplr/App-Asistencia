@@ -5,15 +5,13 @@ import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { AttendanceKind } from '@/shared/api/types';
-import { CameraPermissionGate } from '@/features/face/camera/CameraPermissionGate';
-import { FaceCamera, type FaceCameraHandle } from '@/features/face/camera/FaceCamera';
-import { OvalOverlay } from '@/features/face/camera/OvalOverlay';
-import {
+import { CameraPermissionGate , OvalOverlay } from '@/features/face';
+import { FaceCamera, type FaceCameraHandle ,
   LivenessChallenge,
   type ChallengeSnapshot,
   type FaceSample,
   type LivenessStep as ChallengeStep,
-} from '@/features/face/liveness/challenge';
+} from '@/features/face';
 import { AppText } from '@/shared/ui/components/AppText';
 import { Button } from '@/shared/ui/components/Button';
 import { Notice } from '@/shared/ui/components/Card';

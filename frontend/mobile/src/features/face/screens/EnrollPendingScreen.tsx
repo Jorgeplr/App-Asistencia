@@ -2,8 +2,7 @@ import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { useAuthStore } from '@/features/auth/store';
-import { useMe } from '@/features/auth/useMe';
+import { useAuthStore , useMe } from '@/features/auth';
 import { AppText } from '@/shared/ui/components/AppText';
 import { Button } from '@/shared/ui/components/Button';
 import { Card, Notice } from '@/shared/ui/components/Card';

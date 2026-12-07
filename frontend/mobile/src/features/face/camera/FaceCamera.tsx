@@ -19,7 +19,7 @@ import { createFaceDetectorOutput, type Face } from 'react-native-vision-camera-
 
 import { AppText } from '@/shared/ui/components/AppText';
 import { EmptyState } from '@/shared/ui/components/EmptyState';
-import type { FaceSample } from '@/features/face/liveness/challenge';
+import type { FaceSample } from '../liveness/challenge';
 import { colors, radius, spacing } from '@/shared/ui/theme';
 
 import { toFaceSample, type SampleDebug } from './faceSample';

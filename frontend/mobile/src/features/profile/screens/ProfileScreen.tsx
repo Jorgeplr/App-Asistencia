@@ -6,9 +6,8 @@ import { useEffect, useState } from 'react';
 import { Alert, Linking, StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { useAuthStore } from '@/features/auth/store';
-import { openBiometricSettings } from '@/features/biometrics/biometrics';
-import { useBiometricAvailability } from '@/features/biometrics/useBiometricAvailability';
+import { useAuthStore } from '@/features/auth';
+import { openBiometricSettings , useBiometricAvailability } from '@/features/biometrics';
 import { AppText } from '@/shared/ui/components/AppText';
 import { Avatar } from '@/shared/ui/components/Avatar';
 import { Button } from '@/shared/ui/components/Button';
@@ -16,9 +15,9 @@ import { Icon } from '@/shared/ui/components/Icon';
 import { Badge, ListSection, SettingsRow } from '@/shared/ui/components/ListSection';
 import { enterUp } from '@/shared/ui/components/motion';
 import { Screen } from '@/shared/ui/components/Screen';
-import { FACE_STATUS_VISUAL } from '@/features/face/faceStatus';
+import { FACE_STATUS_VISUAL } from '@/features/face';
 import { getDeviceId } from '@/shared/device/deviceId';
-import { useQueueStore } from '@/features/attendance/offline/store';
+import { useQueueStore } from '@/features/attendance';
 import { colors, elevation, radius, spacing } from '@/shared/ui/theme';
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;

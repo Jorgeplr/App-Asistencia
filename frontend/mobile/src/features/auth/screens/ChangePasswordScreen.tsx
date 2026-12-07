@@ -11,7 +11,7 @@ import {
   PASSWORD_RULE_TEXT,
   PASSWORD_SERVER_ERROR,
   type PasswordRule,
-} from '@/features/auth/passwordRules';
+} from '../passwordRules';
 import { tokenStore } from '@/shared/api/tokens';
 import { AppText } from '@/shared/ui/components/AppText';
 import { Button } from '@/shared/ui/components/Button';

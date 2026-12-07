@@ -4,7 +4,7 @@ import MapView, { Circle, Marker, PROVIDER_GOOGLE, type Region } from 'react-nat
 
 import { AppText } from '@/shared/ui/components/AppText';
 import { Icon, type IconName } from '@/shared/ui/components/Icon';
-import { boundsOf, checkGeofence, circleRing, type GeofenceSite, type LngLatPair } from '@/features/location/geofence';
+import { boundsOf, checkGeofence, circleRing, type GeofenceSite, type LngLatPair } from './geofence';
 import { colors, elevation, radius, spacing } from '@/shared/ui/theme';
 
 interface Props {

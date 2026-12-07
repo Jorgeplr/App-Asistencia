@@ -1,5 +1,5 @@
-import type { FaceSample } from '@/features/face/liveness/challenge';
-import { toUserYaw } from '@/features/face/liveness/yaw';
+import type { FaceSample } from '../liveness/challenge';
+import { toUserYaw } from '../liveness/yaw';
 
 /** Subconjunto de `Face` (react-native-vision-camera-face-detector) que usamos. */
 export interface DetectedFace {

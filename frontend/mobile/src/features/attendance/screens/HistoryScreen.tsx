@@ -13,7 +13,7 @@ import { Icon, type IconName } from '@/shared/ui/components/Icon';
 import { IconTile } from '@/shared/ui/components/IconTile';
 import { ScreenHeader } from '@/shared/ui/components/ScreenHeader';
 import { STATUS_VISUAL, StatusChip, type ChipStatus } from '@/shared/ui/components/StatusChip';
-import { useQueueStore } from '@/features/attendance/offline/store';
+import { useQueueStore } from '../offline/store';
 import {
   dayLabel,
   errorMessage,

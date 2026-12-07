@@ -2,8 +2,8 @@ import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { AttendanceKind, BiometricResult } from '@/shared/api/types';
-import { confirmWithBiometrics, getBiometricAvailability, openBiometricSettings } from '@/features/biometrics/biometrics';
-import { BIOMETRIC_FAILURE_TEXT, BiometricError, type BiometricFailure } from '@/features/biometrics/errors';
+import { confirmWithBiometrics, getBiometricAvailability, openBiometricSettings } from '@/features/biometrics';
+import { BIOMETRIC_FAILURE_TEXT, BiometricError, type BiometricFailure } from '@/features/biometrics';
 import { AppText } from '@/shared/ui/components/AppText';
 import { Button } from '@/shared/ui/components/Button';
 import { Notice } from '@/shared/ui/components/Card';
