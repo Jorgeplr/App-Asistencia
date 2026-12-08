@@ -23,6 +23,8 @@ es:
         latitude: "Latitud"
         longitude: "Longitud"
         radius_m: "Radio (m)"
+        shape: "Forma"
+        polygon: "Área"
         timezone: "Zona horaria"
       device:
         device_uuid: "UUID del dispositivo"
