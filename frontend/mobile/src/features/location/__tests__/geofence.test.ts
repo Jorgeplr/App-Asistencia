@@ -1,4 +1,5 @@
 import { boundsOf, checkGeofence, circleRing, haversineMeters, isWithin } from '../geofence';
+import { at, L, SQ } from './fixtures';
 
 // Sede del contrato (Matriz, Guayaquil).
 const site = { latitude: -2.170998, longitude: -79.922359, radius_m: 150 };
@@ -90,5 +91,36 @@ describe('boundsOf', () => {
         [-79.925, -2.16],
       ]),
     ).toEqual([-79.93, -2.18, -79.92, -2.16]);
+  });
+});
+
+describe('checkGeofence con polígono (mismos vectores que Ruby)', () => {
+  const poly = (polygon: [number, number][]) => ({
+    latitude: polygon[0]![0],
+    longitude: polygon[0]![1],
+    radius_m: 999,
+    shape: 'polygon' as const,
+    polygon,
+  });
+
+  it.each([
+    ['dentro', SQ, 100, 100, 5, true, 0],
+    ['fuera', SQ, 260, 100, 10, false, 60],
+    ['fuera, cubierto por el margen', SQ, 260, 100, 70, true, 60],
+    ['margen máximo de 100 m', SQ, 350, 100, 1000, false, 150],
+    ['hueco de la L', L, 150, 150, 10, false, 50],
+    ['hueco de la L, con margen', L, 150, 150, 60, true, 50],
+    ['brazo de la L', L, 50, 150, 0, true, 0],
+  ] as const)('%s', (_name, shape, x, y, acc, within, outsideBy) => {
+    const [lat, lng] = at(x, y);
+    const g = checkGeofence(poly([...shape]), lat, lng, acc);
+    expect(g.within).toBe(within);
+    expect(g.outside_by_m).toBeCloseTo(outsideBy, 0);
+  });
+
+  it('sin `shape` (servidor viejo) se trata como círculo', () => {
+    const g = checkGeofence(site, site.latitude, site.longitude, 0);
+    expect(g.within).toBe(true);
+    expect(g.outside_by_m).toBe(0);
   });
 });

@@ -44,6 +44,10 @@ export interface Site {
   latitude: number;
   longitude: number;
   radius_m: number;
+  /** `circle` (centro + radius_m) o `polygon` (vértices en `polygon`). Ausente en servidores viejos = circle. */
+  shape?: 'circle' | 'polygon';
+  /** `[[lat, lng], …]` si `shape = polygon`; `null` en círculos. */
+  polygon?: [number, number][] | null;
   timezone: string;
 }
 
