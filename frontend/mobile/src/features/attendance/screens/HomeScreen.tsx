@@ -5,7 +5,7 @@ import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import type { AttendanceKind } from '@/shared/api/types';
-import { useAuthStore , useMe } from '@/features/auth';
+import { useAuthStore, useMe } from '@/features/auth';
 import { AppText, type TextTone } from '@/shared/ui/components/AppText';
 import { Avatar } from '@/shared/ui/components/Avatar';
 import { Button } from '@/shared/ui/components/Button';

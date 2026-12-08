@@ -1,10 +1,10 @@
 import { memo, useEffect, useMemo, useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
-import MapView, { Circle, Marker, PROVIDER_GOOGLE, type Region } from 'react-native-maps';
+import MapView, { Circle, Marker, Polygon, PROVIDER_GOOGLE, type Region } from 'react-native-maps';
 
 import { AppText } from '@/shared/ui/components/AppText';
 import { Icon, type IconName } from '@/shared/ui/components/Icon';
-import { boundsOf, checkGeofence, circleRing, type GeofenceSite, type LngLatPair } from './geofence';
+import { boundsOf, checkGeofence, circleRing, isPolygonSite, type GeofenceSite, type LngLatPair } from './geofence';
 import { colors, elevation, radius, spacing } from '@/shared/ui/theme';
 
 interface Props {
@@ -27,10 +27,11 @@ function SiteMapBase({ site, position, height = 220 }: Props) {
   const within = geofence.within;
   const tone = within ? colors.success : colors.warning;
   const accuracy = position.accuracy_m && position.accuracy_m > 0 ? position.accuracy_m : 0;
+  const polygon = isPolygonSite(site) ? site.polygon : null;
 
   const region = useMemo<Region>(() => {
     const points: LngLatPair[] = [
-      ...circleRing(site, site.radius_m, 16),
+      ...(polygon ? polygon.map(([la, ln]): LngLatPair => [ln, la]) : circleRing(site, site.radius_m, 16)),
       ...circleRing(position, accuracy, 16),
     ];
     const [w, s, e, n] = boundsOf(points);
@@ -40,7 +41,7 @@ function SiteMapBase({ site, position, height = 220 }: Props) {
       latitudeDelta: Math.max((n - s) * REGION_PADDING, 0.002),
       longitudeDelta: Math.max((e - w) * REGION_PADDING, 0.002),
     };
-  }, [site, position, accuracy]);
+  }, [site, position, accuracy, polygon]);
 
   // Los marcadores con vista propia se dibujan una vez y luego se congelan (rendimiento en Android).
   const [tracks, setTracks] = useState(true);
@@ -50,14 +51,23 @@ function SiteMapBase({ site, position, height = 220 }: Props) {
   }, []);
 
   const statusText = within ? 'Dentro de la geocerca' : 'Fuera de la geocerca';
-  const distance = `${Math.round(geofence.distance_m)} m de ${site.name}`;
+  const distance = polygon
+    ? within
+      ? `dentro del área de ${site.name}`
+      : `a ${Math.round(geofence.outside_by_m)} m del área de ${site.name}`
+    : `a ${Math.round(geofence.distance_m)} m de ${site.name}`;
+  const youText = polygon
+    ? within
+      ? 'dentro del área'
+      : `a ${Math.round(geofence.outside_by_m)} m del área`
+    : `a ${Math.round(geofence.distance_m)} m`;
 
   return (
     <View
       style={styles.card}
       accessible
       accessibilityRole="image"
-      accessibilityLabel={`Mapa. ${statusText}: estás a ${distance}; el máximo permitido es ${Math.round(geofence.allowed_m)} m.`}
+      accessibilityLabel={`Mapa. ${statusText}: estás ${distance}.${polygon ? '' : ` El máximo permitido es ${Math.round(geofence.allowed_m)} m.`}`}
     >
       <View style={{ height }} importantForAccessibility="no-hide-descendants">
         <MapView
@@ -76,13 +86,22 @@ function SiteMapBase({ site, position, height = 220 }: Props) {
           loadingIndicatorColor={colors.primary}
           loadingBackgroundColor={colors.surfaceMuted}
         >
-          <Circle
-            center={site}
-            radius={site.radius_m}
-            strokeColor={colors.primary}
-            strokeWidth={2}
-            fillColor="rgba(3, 105, 161, 0.12)"
-          />
+          {polygon ? (
+            <Polygon
+              coordinates={polygon.map(([la, ln]) => ({ latitude: la, longitude: ln }))}
+              strokeColor={colors.primary}
+              strokeWidth={2}
+              fillColor="rgba(3, 105, 161, 0.12)"
+            />
+          ) : (
+            <Circle
+              center={site}
+              radius={site.radius_m}
+              strokeColor={colors.primary}
+              strokeWidth={2}
+              fillColor="rgba(3, 105, 161, 0.12)"
+            />
+          )}
           {accuracy > 0 ? (
             <Circle
               center={position}
@@ -108,11 +127,11 @@ function SiteMapBase({ site, position, height = 220 }: Props) {
       </View>
 
       <View style={styles.legend}>
-        <Legend icon="business-outline" color={colors.primary} text={`${site.name} · radio ${Math.round(site.radius_m)} m`} />
+        <Legend icon="business-outline" color={colors.primary} text={polygon ? `${site.name} · área dibujada` : `${site.name} · radio ${Math.round(site.radius_m)} m`} />
         <Legend
           icon="person"
           color={tone}
-          text={`Tú · a ${Math.round(geofence.distance_m)} m${accuracy ? ` (±${Math.round(accuracy)} m)` : ''}`}
+          text={`Tú · ${youText}${accuracy ? ` (±${Math.round(accuracy)} m)` : ''}`}
         />
       </View>
     </View>

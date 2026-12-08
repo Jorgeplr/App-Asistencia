@@ -5,10 +5,13 @@ import Animated from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import type { AttendanceKind } from '@/shared/api/types';
-import { CameraPermissionGate , OvalOverlay } from '@/features/face';
-import { FaceCamera, type FaceCameraHandle ,
+import {
+  CameraPermissionGate,
+  FaceCamera,
   LivenessChallenge,
+  OvalOverlay,
   type ChallengeSnapshot,
+  type FaceCameraHandle,
   type FaceSample,
   type LivenessStep as ChallengeStep,
 } from '@/features/face';

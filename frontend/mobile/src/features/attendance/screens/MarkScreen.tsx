@@ -12,11 +12,13 @@ import { useAuthStore } from '@/features/auth';
 import { AppText } from '@/shared/ui/components/AppText';
 import { Button } from '@/shared/ui/components/Button';
 import { Notice } from '@/shared/ui/components/Card';
-import { checkGeofence , SiteMap } from '@/features/location';
 import {
+  checkGeofence,
   ensureLocationPermission,
   getGpsFix,
+  isPolygonSite,
   LocationError,
+  SiteMap,
   type GpsFix,
   type PermissionResult,
 } from '@/features/location';
@@ -81,7 +83,9 @@ export default function MarkScreen() {
         const g = checkGeofence(site, fix.latitude, fix.longitude, fix.accuracy_m);
         if (!g.within) {
           warnings.push(
-            `Pareces estar fuera de tu sede (${site.name}): a unos ${Math.round(g.distance_m)} m y el máximo es ${Math.round(g.allowed_m)} m. Si envías, el servidor podría rechazarla.`,
+            isPolygonSite(site)
+              ? `Pareces estar fuera del área de tu sede (${site.name}): a unos ${Math.round(g.outside_by_m)} m del borde. Si envías, el servidor podría rechazarla.`
+              : `Pareces estar fuera de tu sede (${site.name}): a unos ${Math.round(g.distance_m)} m y el máximo es ${Math.round(g.allowed_m)} m. Si envías, el servidor podría rechazarla.`,
           );
         }
       }
@@ -321,6 +325,11 @@ export default function MarkScreen() {
 
 function distanceText(site: Site, fix: GpsFix): string {
   const g = checkGeofence(site, fix.latitude, fix.longitude, fix.accuracy_m);
+  if (isPolygonSite(site)) {
+    return g.within
+      ? `Ubicación confirmada · dentro del área de ${site.name}`
+      : `Fuera de tu sede · a ${Math.round(g.outside_by_m)} m del área de ${site.name}`;
+  }
   return g.within
     ? `Ubicación confirmada · a ${Math.round(g.distance_m)} m de ${site.name}`
     : `Fuera de tu sede · a ${Math.round(g.distance_m)} m de ${site.name}`;
