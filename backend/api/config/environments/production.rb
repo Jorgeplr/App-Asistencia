@@ -4,7 +4,7 @@ Rails.application.configure do
   config.consider_all_requests_local = false
   config.action_controller.perform_caching = true
 
-  # En la LAN se usa HTTP plano (los teléfonos llaman a http://192.168.x.x:3000).
+  # En la LAN se usa HTTP plano (los teléfonos llaman a http://192.168.x.x:3010).
   # Detrás de un proxy con TLS: ASSUME_SSL=true y, si se desea, FORCE_SSL=true.
   config.assume_ssl = ENV.fetch("ASSUME_SSL", "false") == "true"
   config.force_ssl = ENV.fetch("FORCE_SSL", "false") == "true"

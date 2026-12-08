@@ -44,7 +44,7 @@ America/Guayaquil) y empleados `EMP001` ana@empresa.com y `EMP002` luis@empresa.
 Desde la raíz del repo (con `.env` creado a partir de `.env.example`):
 
 ```bash
-docker compose up -d --build postgres api        # API en http://localhost:3000 (y http://<IP-LAN>:3000)
+docker compose up -d --build postgres api        # API en http://localhost:3010 (y http://<IP-LAN>:3010)
 docker compose logs -f api
 docker compose exec api ./bin/rails console      # consola Rails (producción)
 docker compose stop api

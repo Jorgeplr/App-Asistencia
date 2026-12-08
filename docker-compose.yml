@@ -73,7 +73,7 @@ services:
     volumes:
       - api_storage:/rails/storage
     ports:
-      - "${API_PORT:-3000}:3000"
+      - "${API_PORT:-3010}:3000"
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:3000/up || exit 1"]
       interval: 30s

@@ -66,14 +66,14 @@ bun install
 cp .env.example .env
 ```
 
-Edita `.env` y pon la **IP LAN de tu PC** (donde corre la API Rails en el puerto 3000):
+Edita `.env` y pon la **IP LAN de tu PC** (donde corre la API Rails en el puerto 3010):
 
 ```
-EXPO_PUBLIC_API_URL=http://192.168.1.50:3000
+EXPO_PUBLIC_API_URL=http://192.168.1.50:3010
 ```
 
 En Windows obtén la IP con `ipconfig` (adaptador Wi-Fi/Ethernet, "Dirección IPv4"). El teléfono debe
-estar en la **misma red** y el firewall de Windows debe permitir el puerto 3000.
+estar en la **misma red** y el firewall de Windows debe permitir el puerto 3010.
 
 > 🔓 **HTTP en claro solo para desarrollo.** `app.config.ts` habilita `usesCleartextTraffic` (Android) y
 > `NSAllowsArbitraryLoads` (iOS) salvo cuando `APP_ENV=production` (perfil `production` de `eas.json`).

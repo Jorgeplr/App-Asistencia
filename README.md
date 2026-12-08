@@ -53,14 +53,14 @@ El contrato completo está en [docs/api/CONTRATO-API.md](docs/api/CONTRATO-API.m
 ```bash
 cp .env.example .env          # y genera secretos: openssl rand -hex 64
 docker compose up -d --build  # postgres + api (modo huella)
-curl localhost:3000/up        # Rails
+curl localhost:3010/up        # Rails
 
 # Solo con ATTENDANCE_METHOD=face:
 docker compose --profile face up -d --build
 curl localhost:8000/health    # face-service
 ```
 
-Abre el panel en http://localhost:3000/admin con `ADMIN_EMAIL` y `ADMIN_PASSWORD` del `.env`.
+Abre el panel en http://localhost:3010/admin con `ADMIN_EMAIL` y `ADMIN_PASSWORD` del `.env`.
 
 Para los tests, consulta [backend/api/README.md](backend/api/README.md) y [backend/face-service/README.md](backend/face-service/README.md).
 
