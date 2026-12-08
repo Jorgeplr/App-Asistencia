@@ -70,11 +70,18 @@ Errores comunes: `401 unauthorized` · `401 token_expired` · `403 device_mismat
   "attendance_method": "fingerprint|face",
   "face_status": "none|pending|approved|rejected",
   "consent_at": "2026-12-04T08:00:00-05:00",
-  "site": { "id": 1, "name": "Matriz", "latitude": -2.170998, "longitude": -79.922359, "radius_m": 150, "timezone": "America/Guayaquil" },
+  "site": { "id": 1, "name": "Matriz", "latitude": -2.170998, "longitude": -79.922359, "radius_m": 150, "shape": "circle", "polygon": null, "timezone": "America/Guayaquil" },
   "last_attendance": { "...AttendanceRecord o null..." },
   "next_kind": "check_in|check_out"
 }
 ```
+
+`site.shape` es `circle` o `polygon`:
+
+- **`polygon`:** `site.polygon` trae los vértices como `[[lat, lng], …]`, entre 3 y 50, sin repetir el primero. Además, `latitude`/`longitude` son el centroide del área y `radius_m` es el círculo que la envuelve.
+- **`circle`:** `site.polygon` es `null`.
+
+Una app que no conozca `shape` puede usar el círculo como aviso aproximado; el servidor decide con el polígono.
 
 ### `PATCH /api/v1/me/password`
 `{ "current_password": "...", "password": "..." }` → 200 mismo formato que login (tokens nuevos para este dispositivo). Revoca **todos** los refresh tokens anteriores del empleado (cierra otras sesiones).
@@ -131,7 +138,7 @@ Con huella (`fingerprint`, sin llamadas externas):
 Con rostro (`face`):
 1. `mocked_location == true` → `rejected` / `mocked_location`
 2. `liveness.passed != true` → `rejected` / `liveness_failed`
-3. fuera de geocerca (`distance_m > radius_m + min(accuracy_m, 100)`) → `rejected` / `outside_geofence`
+3. fuera de geocerca (círculo: `distance_m > radius_m + min(accuracy_m, 100)`; polígono: punto fuera del polígono y a más de `min(accuracy_m, 100)` m de su borde) → `rejected` / `outside_geofence`
 4. face-service `no_face`/`multiple_faces` → `rejected` / igual código
 5. `spoof_score >= FACE_SPOOF_THRESHOLD` → `rejected` / `spoof_detected`
 6. `match_score < FACE_MATCH_THRESHOLD` → `rejected` / `face_mismatch`

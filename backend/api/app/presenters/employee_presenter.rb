@@ -23,6 +23,8 @@ class EmployeePresenter
         latitude: site.latitude.to_f,
         longitude: site.longitude.to_f,
         radius_m: site.radius_m,
+        shape: site.shape,
+        polygon: site.polygon&.map { |lat, lng| [lat.to_f, lng.to_f] },
         timezone: site.timezone
       },
       last_attendance: last && AttendanceRecordPresenter.new(last).as_json,

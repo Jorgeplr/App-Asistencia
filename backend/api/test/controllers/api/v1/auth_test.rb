@@ -113,8 +113,18 @@ class Api::V1::AuthTest < ActionDispatch::IntegrationTest
 
     assert_response :ok
     assert_equal %w[attendance_method code consent_at email face_status first_name id last_attendance last_name next_kind site].sort, json.keys.sort
-    assert_equal %w[id latitude longitude name radius_m timezone].sort, json["site"].keys.sort
+    assert_equal %w[id latitude longitude name polygon radius_m shape timezone].sort, json["site"].keys.sort
+    assert_equal "circle", json.dig("site", "shape")
+    assert_nil json.dig("site", "polygon")
     assert_kind_of Float, json.dig("site", "latitude")
+  end
+
+  test "me sends the polygon of a polygon site" do
+    @employee.site.update!(shape: "polygon", polygon: square_polygon)
+    get "/api/v1/me", headers: auth_headers(login!(@employee))
+    assert_equal "polygon", json.dig("site", "shape")
+    assert_equal 4, json.dig("site", "polygon").size
+    assert_kind_of Float, json.dig("site", "polygon", 0, 0)
   end
 
   test "expired access token → 401 token_expired" do
