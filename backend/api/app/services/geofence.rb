@@ -1,10 +1,13 @@
-# Distancia haversine en metros y regla de geocerca del contrato:
-# fuera si distance_m > radius_m + min(accuracy_m, 100).
+# Distancia haversine en metros y regla de geocerca del contrato, con
+# allowance = min(accuracy_m, 100):
+#   círculo:  fuera si distance_m > radius_m + allowance
+#   polígono: fuera si el punto no está dentro y su distancia al borde > allowance
+# distance_m es siempre la distancia al centro guardado de la sede (centroide si es polígono).
 module Geofence
   EARTH_RADIUS_M = 6_371_008.8
   MAX_ACCURACY_ALLOWANCE_M = 100.0
 
-  Result = Data.define(:distance_m, :within)
+  Result = Data.define(:distance_m, :within, :outside_by_m)
 
   module_function
 
@@ -18,10 +21,21 @@ module Geofence
   end
 
   def check(site:, latitude:, longitude:, accuracy_m: nil)
-    return Result.new(distance_m: nil, within: false) if latitude.nil? || longitude.nil?
+    return Result.new(distance_m: nil, within: false, outside_by_m: nil) if latitude.nil? || longitude.nil?
 
     distance = distance_m(site.latitude, site.longitude, latitude, longitude)
     allowance = [[accuracy_m.to_f, 0.0].max, MAX_ACCURACY_ALLOWANCE_M].min
-    Result.new(distance_m: distance.round(1), within: distance <= site.radius_m + allowance)
+    outside_by = outside_by_m(site, latitude, longitude, distance)
+    Result.new(distance_m: distance.round(1), within: outside_by <= allowance, outside_by_m: outside_by.round(1))
+  end
+
+  def outside_by_m(site, latitude, longitude, distance)
+    if site.polygon_shape? && site.polygon.present?
+      return 0.0 if GeoPolygon.contains?(site.polygon, latitude, longitude)
+
+      GeoPolygon.distance_to_edge_m(site.polygon, latitude, longitude)
+    else
+      [distance - site.radius_m, 0.0].max
+    end
   end
 end
