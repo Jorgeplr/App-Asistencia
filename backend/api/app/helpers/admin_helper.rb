@@ -51,6 +51,39 @@ module AdminHelper
     end
   end
 
+  # Siguiente código libre con el patrón EMP###, como sugerencia para un empleado nuevo.
+  def suggested_employee_code
+    last = Employee.where("code LIKE 'EMP%'").pluck(:code).filter_map { |code| code[/\AEMP(\d+)\z/, 1]&.to_i }.max
+    format("EMP%03d", last.to_i + 1)
+  end
+
+  # Error de un campo, debajo del input. El input lo referencia con aria-describedby.
+  def field_error(record, attribute)
+    messages = record.errors.full_messages_for(attribute)
+    return if messages.empty?
+
+    tag.p(safe_join([icon("alert-circle", size: 14), tag.span(messages.to_sentence)]),
+          class: "field-error", id: field_error_id(record, attribute))
+  end
+
+  def field_error_id(record, attribute)
+    "#{record.model_name.param_key}_#{attribute}_error"
+  end
+
+  # Atributos ARIA del input: inválido + descrito por su ayuda y su error (si los hay).
+  def field_aria(record, attribute, hint: nil)
+    ids = [hint, (field_error_id(record, attribute) if record.errors[attribute].any?)].compact
+    { "aria-invalid": (record.errors[attribute].any? || nil), "aria-describedby": ids.join(" ").presence }.compact
+  end
+
+  def required_mark
+    tag.abbr("*", class: "req", title: "obligatorio")
+  end
+
+  def initials_for(*names)
+    names.filter_map { |n| n.to_s.strip[0] }.join.upcase.presence || "?"
+  end
+
   def geofence_label(site)
     site.polygon_shape? ? "Polígono de #{site.polygon&.size.to_i} puntos" : "Círculo de #{site.radius_m} m"
   end

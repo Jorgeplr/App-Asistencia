@@ -1,2 +1,8 @@
-<h1>Editar <%= @employee.full_name %></h1>
+<nav class="crumbs" aria-label="Ruta">
+  <%= link_to "Empleados", admin_employees_path %><span aria-hidden="true">/</span>
+  <%= link_to @employee.full_name, admin_employee_path(@employee) %><span aria-hidden="true">/</span>
+  <span aria-current="page">Editar</span>
+</nav>
+<h1 class="with-lead">Editar <%= @employee.full_name %></h1>
+<p class="lead">Si cambias el código o la contraseña, avísale al empleado para que entre con los datos nuevos.</p>
 <%= render "form", employee: @employee %>

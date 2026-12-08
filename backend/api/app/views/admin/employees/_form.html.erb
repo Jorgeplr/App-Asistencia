@@ -1,22 +1,240 @@
-<%= form_with model: [:admin, employee], class: "stack" do |f| %>
-  <% if employee.errors.any? %>
-    <div class="errors"><%= employee.errors.full_messages.to_sentence %></div>
+<%# Formulario de empleado (nuevo y editar): 3 secciones + vista previa en vivo. %>
+<% new_record = employee.new_record? %>
+<% sites = Site.order(:name).to_a %>
+<% suggested_code = new_record ? suggested_employee_code : employee.code %>
+<% current_site = sites.find { |s| s.id == employee.site_id } %>
+
+<div class="form-layout">
+  <%= form_with model: [:admin, employee], class: "form-sections", id: "employee-form", data: { employee_form: true } do |f| %>
+    <% if employee.errors.any? %>
+      <div class="errors error-summary" role="alert" tabindex="-1" data-error-summary>
+        <strong><%= icon("alert-circle", size: 18) %>Revisa <%= employee.errors.count == 1 ? "1 campo" : "#{employee.errors.count} campos" %> antes de guardar</strong>
+        <ul>
+          <% employee.errors.each do |error| %>
+            <% field = error.attribute == :site ? :site_id : error.attribute %>
+            <li><a href="#employee_<%= field %>"><%= error.full_message %></a></li>
+          <% end %>
+        </ul>
+      </div>
+    <% end %>
+
+    <fieldset class="form-section">
+      <legend><span class="step" aria-hidden="true">1</span>Datos personales</legend>
+      <p class="section-hint">Así aparecerá en el panel y en la app.</p>
+      <div class="grid-2">
+        <div class="field">
+          <%= f.label :first_name do %>Nombres <%= required_mark %><% end %>
+          <%= f.text_field :first_name, required: true, autocomplete: "off", data: { preview: "first" },
+                           **field_aria(employee, :first_name) %>
+          <%= field_error(employee, :first_name) %>
+        </div>
+        <div class="field">
+          <%= f.label :last_name do %>Apellidos <%= required_mark %><% end %>
+          <%= f.text_field :last_name, required: true, autocomplete: "off", data: { preview: "last" },
+                           **field_aria(employee, :last_name) %>
+          <%= field_error(employee, :last_name) %>
+        </div>
+      </div>
+      <div class="field narrow">
+        <%= f.label :document_id do %>Cédula <span class="optional">(opcional)</span><% end %>
+        <%= f.text_field :document_id, inputmode: "numeric", autocomplete: "off", placeholder: "0912345678",
+                         **field_aria(employee, :document_id, hint: "employee_document_id_hint") %>
+        <p class="hint" id="employee_document_id_hint">Solo como referencia para RRHH.</p>
+        <%= field_error(employee, :document_id) %>
+      </div>
+    </fieldset>
+
+    <fieldset class="form-section">
+      <legend><span class="step" aria-hidden="true">2</span>Acceso a la app</legend>
+      <p class="section-hint">Con estos datos inicia sesión en el celular. Al entrar por primera vez, ese celular queda vinculado.</p>
+      <div class="grid-2">
+        <div class="field">
+          <%= f.label :code do %>Código <%= required_mark %><% end %>
+          <%= f.text_field :code, required: true, autocomplete: "off", autocapitalize: "characters", spellcheck: false,
+                           maxlength: 32, placeholder: suggested_code, class: "uppercase", data: { preview: "code" },
+                           **field_aria(employee, :code, hint: "employee_code_hint") %>
+          <p class="hint" id="employee_code_hint">
+            <% if new_record %>
+              Siguiente libre: <button type="button" class="link-btn" data-fill-code="<%= suggested_code %>">usar <%= suggested_code %></button>
+            <% else %>
+              Si lo cambias, el empleado debe entrar con el código nuevo.
+            <% end %>
+          </p>
+          <%= field_error(employee, :code) %>
+        </div>
+        <div class="field">
+          <%= f.label :email do %>Correo <%= required_mark %><% end %>
+          <%= f.email_field :email, required: true, autocomplete: "off", spellcheck: false, placeholder: "nombre@empresa.com",
+                            data: { preview: "email" }, **field_aria(employee, :email, hint: "employee_email_hint") %>
+          <p class="hint" id="employee_email_hint">También puede iniciar sesión con el correo.</p>
+          <%= field_error(employee, :email) %>
+        </div>
+      </div>
+
+      <div class="field">
+        <%= f.label :password do %>
+          <% if new_record %>Contraseña inicial <%= required_mark %><% else %>Nueva contraseña <span class="optional">(opcional)</span><% end %>
+        <% end %>
+        <div class="password-row">
+          <div class="input-group">
+            <%= f.password_field :password, autocomplete: "new-password", minlength: 8, required: new_record, value: nil,
+                                 data: { password: true }, **field_aria(employee, :password, hint: "employee_password_hint") %>
+            <button type="button" class="icon-btn" data-password-toggle aria-label="Mostrar contraseña" aria-pressed="false" aria-controls="employee_password">
+              <span data-icon-show><%= icon("eye", size: 18) %></span><span data-icon-hide hidden><%= icon("eye-off", size: 18) %></span>
+            </button>
+          </div>
+          <button type="button" class="btn ghost" data-password-generate><%= icon("key", size: 16) %><span>Generar</span></button>
+        </div>
+        <div class="meter" aria-hidden="true"><span data-password-meter></span></div>
+        <p class="hint" id="employee_password_hint" data-password-hint>
+          <%= new_record ? "Mínimo 8 caracteres. Compártela con el empleado; podrá cambiarla desde la app." : "Déjala vacía para no cambiarla. Mínimo 8 caracteres." %>
+        </p>
+        <%= field_error(employee, :password) %>
+      </div>
+    </fieldset>
+
+    <fieldset class="form-section">
+      <legend><span class="step" aria-hidden="true">3</span>Asignación</legend>
+      <p class="section-hint">La sede define dónde puede marcar asistencia (su geocerca).</p>
+      <div class="field">
+        <%= f.label :site_id do %>Sede <%= required_mark %><% end %>
+        <% if sites.any? %>
+          <%= f.select :site_id,
+                       options_for_select(sites.map { |s| [s.name, s.id, { "data-geofence": geofence_label(s) }] }, employee.site_id),
+                       {}, required: true, data: { preview: "site" }, **field_aria(employee, :site, hint: "employee_site_hint") %>
+          <p class="hint" id="employee_site_hint">
+            <%= icon("map-pin", size: 14) %><span data-site-geofence><%= current_site ? "Geocerca: #{geofence_label(current_site)}" : "" %></span>
+          </p>
+        <% else %>
+          <div class="errors">No hay sedes todavía. <%= link_to "Crea una sede", new_admin_site_path %> antes de agregar empleados.</div>
+        <% end %>
+        <%= field_error(employee, :site) %>
+      </div>
+
+      <label class="switch">
+        <%= f.check_box :active, role: "switch", data: { preview: "active" } %>
+        <span class="switch-track" aria-hidden="true"></span>
+        <span class="switch-text">
+          <strong>Cuenta activa</strong>
+          <span class="hint">Si la desactivas, no podrá iniciar sesión ni marcar asistencia.</span>
+        </span>
+      </label>
+    </fieldset>
+
+    <div class="form-actions">
+      <%= link_to "Cancelar", new_record ? admin_employees_path : admin_employee_path(employee), class: "btn ghost lg" %>
+      <%= f.button type: "submit", class: "btn lg", data: { submit: true } do %>
+        <%= icon("check", size: 18) %><span><%= new_record ? "Crear empleado" : "Guardar cambios" %></span>
+      <% end %>
+    </div>
   <% end %>
 
-  <div><%= f.label :code, "Código" %><%= f.text_field :code, placeholder: "EMP003" %></div>
-  <div><%= f.label :document_id, "Cédula" %><%= f.text_field :document_id %></div>
-  <div><%= f.label :first_name, "Nombres" %><%= f.text_field :first_name %></div>
-  <div><%= f.label :last_name, "Apellidos" %><%= f.text_field :last_name %></div>
-  <div><%= f.label :email, "Correo" %><%= f.email_field :email %></div>
-  <div>
-    <%= f.label :password, employee.persisted? ? "Contraseña (vacío = no cambiar)" : "Contraseña inicial" %>
-    <%= f.password_field :password, autocomplete: "new-password" %>
-  </div>
-  <div><%= f.label :site_id, "Sede" %><%= f.collection_select :site_id, Site.order(:name), :id, :name %></div>
-  <div><label><%= f.check_box :active %> Activo</label></div>
+  <aside class="preview-card" aria-label="Vista previa del empleado" aria-live="polite">
+    <p class="preview-title">Vista previa</p>
+    <div class="avatar xl" aria-hidden="true" data-out="initials"><%= initials_for(employee.first_name, employee.last_name) %></div>
+    <strong class="preview-name" data-out="name"><%= employee.full_name.strip.presence || "Nombre del empleado" %></strong>
+    <span class="muted preview-meta">
+      <span data-out="code"><%= employee.code.presence || suggested_code %></span> ·
+      <span data-out="site"><%= current_site&.name || "Sin sede" %></span>
+    </span>
+    <span class="tag <%= employee.active? ? 'verified' : 'face-none' %>" data-out="status">
+      <%= employee.active? ? "Activo" : "Inactivo" %>
+    </span>
+    <div class="preview-login">
+      <span class="field-label">Inicia sesión en la app con</span>
+      <code data-out="login-code"><%= employee.code.presence || suggested_code %></code>
+      <span class="muted">o</span>
+      <code data-out="login-email"><%= employee.email.presence || "su correo" %></code>
+    </div>
+  </aside>
+</div>
 
-  <div>
-    <%= f.submit "Guardar" %>
-    <%= link_to "Cancelar", employee.persisted? ? admin_employee_path(employee) : admin_employees_path, class: "btn ghost" %>
-  </div>
-<% end %>
+<script>
+  (function () {
+    "use strict";
+    var form = document.querySelector("[data-employee-form]");
+    if (!form) return;
+    var $ = function (sel) { return form.querySelector(sel); };
+    var out = function (name) { return document.querySelector("[data-out='" + name + "']"); };
+    var input = function (name) { return form.querySelector("[data-preview='" + name + "']"); };
+    var placeholderCode = input("code").getAttribute("placeholder");
+
+    // Vista previa en vivo (textContent: nunca se interpreta como HTML).
+    function refresh() {
+      var first = input("first").value.trim();
+      var last = input("last").value.trim();
+      var code = input("code").value.trim().toUpperCase() || placeholderCode;
+      var email = input("email").value.trim() || "su correo";
+      var site = input("site");
+      var active = input("active").checked;
+      out("initials").textContent = ((first[0] || "") + (last[0] || "")).toUpperCase() || "?";
+      out("name").textContent = (first + " " + last).trim() || "Nombre del empleado";
+      out("code").textContent = code;
+      out("login-code").textContent = code;
+      out("login-email").textContent = email;
+      if (site) {
+        var opt = site.options[site.selectedIndex];
+        out("site").textContent = opt ? opt.text : "Sin sede";
+        var geo = document.querySelector("[data-site-geofence]");
+        if (geo && opt) geo.textContent = "Geocerca: " + opt.getAttribute("data-geofence");
+      }
+      out("status").textContent = active ? "Activo" : "Inactivo";
+      out("status").className = "tag " + (active ? "verified" : "face-none");
+    }
+    form.addEventListener("input", refresh);
+    form.addEventListener("change", refresh);
+
+    var fill = form.querySelector("[data-fill-code]");
+    if (fill) fill.addEventListener("click", function () {
+      input("code").value = fill.getAttribute("data-fill-code");
+      input("code").focus();
+      refresh();
+    });
+
+    // Contraseña: mostrar/ocultar, generar y medidor de longitud.
+    var pwd = $("[data-password]");
+    var toggle = $("[data-password-toggle]");
+    var meter = $("[data-password-meter]");
+    function setVisible(visible) {
+      pwd.type = visible ? "text" : "password";
+      toggle.setAttribute("aria-pressed", visible ? "true" : "false");
+      toggle.setAttribute("aria-label", visible ? "Ocultar contraseña" : "Mostrar contraseña");
+      toggle.querySelector("[data-icon-show]").hidden = visible;
+      toggle.querySelector("[data-icon-hide]").hidden = !visible;
+    }
+    toggle.addEventListener("click", function () { setVisible(pwd.type === "password"); pwd.focus(); });
+
+    function updateMeter() {
+      var n = pwd.value.length;
+      var level = n === 0 ? 0 : n < 8 ? 1 : n < 12 ? 2 : 3;
+      meter.style.width = [0, 35, 70, 100][level] + "%";
+      meter.setAttribute("data-level", level);
+    }
+    pwd.addEventListener("input", updateMeter);
+
+    // Sin caracteres ambiguos (0/O, 1/l/I) para dictarla sin errores.
+    $("[data-password-generate]").addEventListener("click", function () {
+      var letters = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ", digits = "23456789";
+      var all = letters + digits, bytes = new Uint32Array(12), s = "";
+      crypto.getRandomValues(bytes);
+      for (var i = 0; i < 10; i++) s += all[bytes[i] % all.length];
+      s += digits[bytes[10] % digits.length] + letters[bytes[11] % letters.length];
+      pwd.value = s;
+      setVisible(true);
+      pwd.select();
+      updateMeter();
+    });
+    updateMeter();
+
+    // Con errores: el foco va al resumen para que el lector de pantalla lo anuncie.
+    var summary = form.querySelector("[data-error-summary]");
+    if (summary) summary.focus();
+
+    // Evita doble envío.
+    form.addEventListener("submit", function () {
+      var btn = form.querySelector("[data-submit]");
+      btn.disabled = true;
+      btn.setAttribute("aria-busy", "true");
+    });
+  })();
+</script>

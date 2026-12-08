@@ -106,6 +106,100 @@
                      background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 16px; box-shadow: var(--shadow-card); }
       form.filters > div { min-width: 150px; flex: 1; }
       form.inline { display: inline; }
+
+      /* ---------- Formulario por secciones (empleados) ---------- */
+      .crumbs { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text-muted); margin-bottom: 8px; }
+      .crumbs a { color: var(--text-muted); }
+      .crumbs a:hover { color: var(--primary); }
+      .crumbs [aria-current] { color: var(--text); font-weight: 500; }
+      h1.with-lead { margin-bottom: 4px; }
+      .lead { color: var(--text-muted); margin: 0 0 24px; max-width: 65ch; }
+      .form-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: start; max-width: 1040px; }
+      .form-sections { display: grid; gap: 16px; }
+      .form-section { margin: 0; min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg);
+                      padding: 20px 24px 24px; box-shadow: var(--shadow-card); display: grid; gap: 16px; }
+      .form-section legend { float: left; width: 100%; padding: 0; display: flex; align-items: center; gap: 10px;
+                             font: 600 18px var(--font-heading); color: var(--text); }
+      .form-section legend + * { clear: both; }
+      .step { width: 28px; height: 28px; border-radius: 50%; display: inline-grid; place-items: center; flex: none;
+              background: var(--primary-soft); color: var(--primary); font: 600 14px var(--font-heading); font-variant-numeric: tabular-nums; }
+      .section-hint { margin: -8px 0 0; color: var(--text-muted); font-size: 14px; }
+      .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+      .field { min-width: 0; }
+      .field.narrow { max-width: 320px; }
+      .req { color: var(--danger); text-decoration: none; margin-left: 2px; }
+      .optional { color: var(--text-subtle); font-weight: 400; }
+      .hint { margin: 6px 0 0; color: var(--text-muted); font-size: 13px; line-height: 1.45; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+      .hint svg { flex: none; }
+      .field-error { margin: 6px 0 0; color: var(--danger); font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 6px; }
+      [aria-invalid=true] { border-color: var(--danger) !important; }
+      [aria-invalid=true]:focus { box-shadow: 0 0 0 4px rgba(185, 28, 28, .15) !important; }
+      input.uppercase { text-transform: uppercase; }
+      input.uppercase::placeholder { text-transform: none; }
+      .link-btn { all: unset; color: var(--primary); font-weight: 600; cursor: pointer; border-radius: 4px; }
+      .link-btn:hover, .link-btn:active { background: none; border: 0; color: var(--primary-pressed); text-decoration: underline; transform: none; }
+      .link-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+      .error-summary { display: grid; gap: 6px; }
+      .error-summary strong { display: flex; align-items: center; gap: 8px; }
+      .error-summary ul { margin: 0; padding-left: 26px; }
+      .error-summary a { color: var(--danger); text-decoration: underline; }
+      .password-row { display: flex; gap: 8px; align-items: stretch; }
+      .password-row .btn { min-height: 44px; }
+      .input-group { position: relative; flex: 1; min-width: 0; }
+      .input-group input { padding-right: 48px; }
+      .icon-btn { position: absolute; right: 2px; top: 2px; width: 40px; min-height: 40px; height: 40px; padding: 0;
+                  background: transparent; border: 0; color: var(--text-muted); border-radius: 8px; }
+      .icon-btn:hover { background: var(--surface-muted); color: var(--text); border: 0; }
+      .meter { height: 4px; margin-top: 8px; border-radius: 999px; background: var(--surface-muted); overflow: hidden; }
+      .meter span { display: block; height: 100%; width: 0; border-radius: inherit; background: var(--border-strong);
+                    transition: width .2s var(--ease), background .2s var(--ease); }
+      .meter span[data-level="1"] { background: var(--danger); }
+      .meter span[data-level="2"] { background: var(--warning); }
+      .meter span[data-level="3"] { background: var(--success); }
+      .switch { display: flex; align-items: flex-start; gap: 12px; cursor: pointer; margin: 0; font: inherit; padding: 12px 14px;
+                border: 1px solid var(--border); border-radius: var(--r-md); }
+      .switch:hover { background: var(--surface-muted); }
+      .switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+      .switch-track { position: relative; flex: none; width: 44px; height: 26px; border-radius: 999px; background: var(--border-strong);
+                      transition: background .2s var(--ease); margin-top: 1px; }
+      .switch-track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%;
+                             background: #fff; box-shadow: 0 1px 3px rgba(12, 29, 46, .3); transition: transform .2s var(--ease); }
+      .switch input:checked + .switch-track { background: var(--success); }
+      .switch input:checked + .switch-track::after { transform: translateX(18px); }
+      .switch input:focus-visible + .switch-track { outline: 2px solid var(--primary); outline-offset: 2px; }
+      .switch-text { display: grid; gap: 2px; }
+      .switch-text strong { font: 600 15px var(--font-heading); }
+      .switch-text .hint { margin: 0; }
+      .form-actions { position: sticky; bottom: 0; z-index: 5; display: flex; justify-content: flex-end; gap: 10px; padding: 14px 0;
+                      background: linear-gradient(to bottom, rgba(243, 246, 249, 0), var(--bg) 35%); }
+      .preview-card { position: sticky; top: 96px; display: grid; justify-items: center; gap: 8px; text-align: center;
+                      background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); padding: 20px; box-shadow: var(--shadow-card); }
+      .preview-title { margin: 0 0 4px; justify-self: start; font: 600 12px var(--font-heading); text-transform: uppercase; letter-spacing: .06em; color: var(--text-subtle); }
+      .avatar.xl { width: 72px; height: 72px; font-size: 26px; }
+      .preview-name { font: 600 18px var(--font-heading); overflow-wrap: anywhere; }
+      .preview-meta { font-size: 14px; font-variant-numeric: tabular-nums; }
+      .preview-login { width: 100%; margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--border); display: flex; flex-wrap: wrap;
+                       justify-content: center; align-items: center; gap: 6px; font-size: 14px; }
+      .preview-login .field-label { width: 100%; margin: 0 0 2px; font-size: 13px; color: var(--text-muted); }
+      .preview-login code { background: var(--surface-muted); border: 1px solid var(--border); border-radius: 6px; padding: 2px 8px;
+                            font-size: 13px; overflow-wrap: anywhere; }
+      @media (max-width: 1023px) {
+        .form-layout { grid-template-columns: 1fr; }
+        .preview-card { position: static; order: -1; grid-template-columns: auto 1fr; justify-items: start; text-align: left; column-gap: 14px; }
+        .preview-card .preview-title, .preview-card .preview-login { grid-column: 1 / -1; }
+        .preview-card .avatar.xl { grid-row: span 3; width: 56px; height: 56px; font-size: 20px; }
+        .preview-login { justify-content: flex-start; }
+      }
+      @media (max-width: 640px) {
+        .grid-2 { grid-template-columns: 1fr; }
+        .field.narrow { max-width: none; }
+        .form-section { padding: 16px; }
+        .password-row { flex-wrap: wrap; }
+        .form-actions .btn { flex: 1; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .switch-track, .switch-track::after, .meter span { transition: none; }
+      }
       label, .field-label { display: block; font: 500 14px var(--font-heading); color: var(--text); margin-bottom: 6px; }
       input[type=text], input[type=email], input[type=password], input[type=number], input[type=date], input[type=search],
       select, textarea {

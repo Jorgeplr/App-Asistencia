@@ -1,2 +1,4 @@
-<h1>Nuevo empleado</h1>
+<nav class="crumbs" aria-label="Ruta"><%= link_to "Empleados", admin_employees_path %><span aria-hidden="true">/</span><span aria-current="page">Nuevo</span></nav>
+<h1 class="with-lead">Nuevo empleado</h1>
+<p class="lead">Crea la cuenta con la que inicia sesión en la app y marca su asistencia.</p>
 <%= render "form", employee: @employee %>
