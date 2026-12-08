@@ -286,7 +286,7 @@
       nav.pagy a:not([href]) { color: var(--text-subtle); }
       .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; align-items: start; }
 
-      /* ---------- Mapas (Google Maps: MapsHelper + admin/shared/_map_assets) ---------- */
+      /* ---------- Mapas (Leaflet + OpenStreetMap: MapsHelper + admin/shared/_map_assets) ---------- */
       .map-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--r-lg); box-shadow: var(--shadow-card); overflow: hidden; }
       .map-card-head { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: center; justify-content: space-between; padding: 14px 16px; border-bottom: 1px solid var(--border); }
       .map-card-head h3 { margin: 0; font: 600 16px var(--font-heading); display: flex; align-items: center; gap: 8px; }
@@ -294,7 +294,11 @@
       .map-card-foot { padding: 10px 16px; border-top: 1px solid var(--border); color: var(--text-muted); font-size: 14px; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
       .map { position: relative; width: 100%; background: var(--surface-muted); display: flex; flex-direction: column; gap: 10px;
              align-items: center; justify-content: center; text-align: center; padding: 0; color: var(--text-muted); font-size: 14px; }
-      .map.map-live { display: block; padding: 0; }
+      .map.map-live { display: block; padding: 0; isolation: isolate; /* los controles de Leaflet no tapan la barra superior */ }
+      .map.leaflet-container { font: 14px/1.45 var(--font-body); background: var(--surface-muted); }
+      .map-crosshair.leaflet-grab { cursor: crosshair; }
+      .map .leaflet-control-attribution { font-size: 11px; }
+      .map-icon { background: none; border: 0; }
       .map.map-off { padding: 24px; }
       .map.map-off svg { color: var(--text-subtle); }
       .map-card > .map { border-radius: 0; }
@@ -304,21 +308,31 @@
       /* Pines: icono + color de estado (el estado nunca depende solo del color) */
       .map-pin { --pin: var(--primary); width: 28px; height: 28px; border-radius: 50%; background: var(--pin); color: #fff;
                  display: grid; place-items: center; border: 2px solid #fff; box-shadow: 0 2px 6px rgba(12, 29, 46, .35); transition: transform .15s var(--ease);
-                 translate: 0 50%; /* el centro del pin cae sobre la coordenada (Google ancla abajo al centro) */ }
+                 translate: -50% -50%; /* el ícono de Leaflet no tiene tamaño: el centro del pin cae sobre la coordenada */ }
       .map-pin-wrap .map-pin { translate: none; }
       .map-pin svg { width: 15px; height: 15px; stroke-width: 2.5; }
       .map-pin-lg { width: 36px; height: 36px; }
       .map-pin-lg svg { width: 18px; height: 18px; }
-      [role=button]:hover > .map-pin, [role=button]:focus-visible > .map-pin, gmp-advanced-marker:hover .map-pin { transform: scale(1.12); }
-      .map-pin-wrap { display: flex; flex-direction: column-reverse; align-items: center; gap: 4px; translate: 0 18px; }
+      .leaflet-interactive:hover .map-pin, .leaflet-interactive:focus-visible .map-pin { transform: scale(1.12); }
+      .map-pin-wrap { display: flex; flex-direction: column-reverse; align-items: center; gap: 4px; translate: -50% calc(-100% + 14px); }
       .map-pin-label { background: var(--surface); color: var(--text); font: 600 12px var(--font-heading); padding: 2px 8px; border-radius: 999px;
                        box-shadow: 0 1px 4px rgba(12, 29, 46, .25); white-space: nowrap; max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
       .map-cluster { min-width: 38px; height: 38px; padding: 0 8px; border-radius: 999px; background: var(--primary-deep); color: #fff;
                      display: grid; place-items: center; font: 600 14px var(--font-heading); font-variant-numeric: tabular-nums;
-                     border: 3px solid rgba(255, 255, 255, .9); box-shadow: 0 2px 8px rgba(12, 29, 46, .35); }
-      .map-hint { margin-bottom: 12px; background: rgba(12, 29, 46, .82); color: #fff; padding: 8px 14px; border-radius: 999px; font: 500 14px var(--font-body); }
+                     border: 3px solid rgba(255, 255, 255, .9); box-shadow: 0 2px 8px rgba(12, 29, 46, .35); translate: -50% -50%; }
+      .map-hint { position: absolute; left: 50%; bottom: 28px; translate: -50% 0; z-index: 1000; pointer-events: none; max-width: calc(100% - 32px);
+                  background: rgba(12, 29, 46, .82); color: #fff; padding: 8px 14px; border-radius: 999px; font: 500 14px var(--font-body); text-align: center; }
+      .map-hint[hidden] { display: none; }
+      /* Manijas de edición: vértices del polígono, puntos medios y borde del círculo */
+      .map-handle { width: 16px; height: 16px; translate: -50% -50%; background: #fff; border: 3px solid var(--primary); border-radius: 4px;
+                    box-shadow: 0 1px 4px rgba(12, 29, 46, .35); cursor: move; }
+      .map-handle-mid { width: 12px; height: 12px; border-width: 2px; opacity: .7; cursor: copy; }
+      .map-handle-radius { border-radius: 50%; cursor: ew-resize; }
+      .leaflet-interactive:hover .map-handle { opacity: 1; scale: 1.15; }
 
-      /* Popup (InfoWindow) */
+      /* Popup */
+      .map .leaflet-popup-content-wrapper { border-radius: var(--r-md); box-shadow: var(--shadow-card); }
+      .map .leaflet-popup-content { margin: 14px 16px; }
       .map-popup-title { font: 600 16px var(--font-heading); color: var(--text); }
       .map-popup { display: grid; gap: 6px; justify-items: start; font: 14px/1.45 var(--font-body); color: var(--text); padding-bottom: 2px; }
       .map-popup .muted { font-size: 13px; }
@@ -345,9 +359,17 @@
       .geo-stats dd.ok { color: var(--success); }
       .geo-stats dd.bad { color: var(--danger); }
 
-      /* Buscador de Places dentro del formulario de sede */
-      .map-search { padding: 12px 16px; border-bottom: 1px solid var(--border); }
-      .map-search gmp-place-autocomplete { width: 100%; color-scheme: light; }
+      /* Buscador de direcciones (Nominatim) dentro del formulario de sede */
+      .visually-hidden { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+      .map-search { padding: 12px 16px; border-bottom: 1px solid var(--border); display: grid; gap: 8px; }
+      .map-search-row { display: flex; gap: 8px; }
+      .map-search-row input { flex: 1; min-width: 0; }
+      .map-results { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+      .map-results:empty { display: none; }
+      .map-result { all: unset; box-sizing: border-box; width: 100%; padding: 8px 12px; border-radius: var(--r-md); cursor: pointer;
+                    border: 1px solid var(--border); background: var(--surface); color: var(--text); font: 14px/1.4 var(--font-body); }
+      .map-result:hover, .map-result:focus-visible { background: var(--primary-soft); border-color: var(--primary); }
+      .map-result:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
       .map-tools { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
       .coords { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
       .segmented { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

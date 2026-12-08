@@ -47,9 +47,9 @@ services:
       RAILS_ENV: production
       # fingerprint (huella del celular, por defecto) | face (reconocimiento facial + face-service)
       ATTENDANCE_METHOD: ${ATTENDANCE_METHOD:-fingerprint}
-      # Google Maps del panel (key restringida por referrer) y Map ID para marcadores avanzados
-      GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
-      GOOGLE_MAPS_MAP_ID: ${GOOGLE_MAPS_MAP_ID:-}
+      # Mapas del panel: OpenStreetMap por defecto (sin key). Opcional: otro servidor de teselas raster.
+      MAP_TILE_URL: ${MAP_TILE_URL:-}
+      MAP_TILE_ATTRIBUTION: ${MAP_TILE_ATTRIBUTION:-}
       SECRET_KEY_BASE: ${SECRET_KEY_BASE}
       JWT_SECRET: ${JWT_SECRET}
       INTERNAL_API_KEY: ${INTERNAL_API_KEY}

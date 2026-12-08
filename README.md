@@ -19,20 +19,20 @@ RRHH administra empleados, sedes y marcaciones desde el panel web `/admin`.
 
 Se cambia en `.env` y se reinicia el api; la app lo lee de `GET /api/v1/me`. Las marcaciones guardan el método con que se hicieron.
 
-### Mapas (Google Maps)
+### Mapas (OpenStreetMap, sin API key ni costo)
 
-| Dónde | Qué muestra | API de Google |
+| Dónde | Qué muestra | Tecnología |
 |---|---|---|
-| Panel → Sedes | Mapa de todas las sedes. Al crear o editar una sede: buscador de direcciones, pin que se arrastra, *Usar mi ubicación* y círculo de geocerca editable (el borde cambia el radio) | Maps JavaScript API, Places API (New) |
-| Panel → Marcación | Punto marcado, margen del GPS, línea hasta la sede y resumen (distancia, radio, precisión, dentro/fuera) | Maps JavaScript API |
-| Panel → Inicio | Sedes y marcaciones de hoy con iconos por estado, grupos de puntos cercanos, filtros por estado y *Ver todo* | Maps JavaScript API |
-| App → Marcar | Si hay avisos de ubicación: geocerca, tu posición y margen de precisión | Maps SDK for Android |
+| Panel → Sedes | Mapa de todas las sedes (clic en el mapa para crear una). Al crear o editar una sede: buscador de direcciones, pin que se arrastra, *Usar mi ubicación*, círculo editable (la manija del borde cambia el radio) o polígono con vértices arrastrables | Leaflet + teselas OpenStreetMap, búsqueda con Nominatim |
+| Panel → Marcación | Punto marcado, margen del GPS, línea hasta la sede y resumen (distancia, radio, precisión, dentro/fuera) | Leaflet + OpenStreetMap |
+| Panel → Inicio | Sedes y marcaciones de hoy con iconos por estado, grupos de puntos cercanos, filtros por estado y *Ver todo* | Leaflet + MarkerCluster |
+| App → Marcar | Si hay avisos de ubicación: geocerca, tu posición y margen de precisión | MapLibre React Native + estilo OpenFreeMap |
 
-Configuración (las keys van solo en archivos `.env`, que git ignora):
-
-- **Panel:** `GOOGLE_MAPS_API_KEY` y `GOOGLE_MAPS_MAP_ID` en el `.env` de la raíz. Restringe la key por *Sitios web* (referrer HTTP) al dominio del panel y habilita solo Maps JavaScript API y Places API (New). Crea un Map ID en *Map Management*; sin él se usa `DEMO_MAP_ID`, que es solo para pruebas.
-- **App:** `GOOGLE_MAPS_API_KEY` en `frontend/mobile/.env`. Se incrusta en el APK: restringe la key a *Apps de Android* (paquete `com.asistencia.app` + SHA-1 del certificado) y solo a Maps SDK for Android. Lo ideal es usar una key distinta a la del panel.
-- Sin key, el panel muestra un aviso en lugar del mapa y el resto funciona igual.
+- No hay keys que configurar. Leaflet y MarkerCluster se cargan de unpkg con versión fija e integridad (SRI).
+- **Panel (opcional):** `MAP_TILE_URL` y `MAP_TILE_ATTRIBUTION` en el `.env` de la raíz cambian el servidor de teselas raster (por ejemplo MapTiler o uno propio). Sin ellas se usa `tile.openstreetmap.org`, pensado para uso liviano como un panel interno.
+- **App (opcional):** `EXPO_PUBLIC_MAP_STYLE_URL` en `frontend/mobile/.env` cambia el estilo MapLibre. Sin ella se usa OpenFreeMap (`liberty`), que no pide registro ni tiene límite de vistas.
+- La atribución de OpenStreetMap se muestra siempre en el mapa: la licencia ODbL la exige.
+- Los enlaces *Ver/Abrir en Google Maps* son solo links al sitio de Google: no usan ninguna API ni key.
 - Los mapas solo muestran información: la geocerca la sigue decidiendo el servidor (`AttendanceVerifier`).
 
 ## Estructura del repo

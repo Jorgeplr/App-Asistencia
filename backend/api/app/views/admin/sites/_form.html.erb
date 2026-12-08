@@ -8,23 +8,26 @@
   <fieldset class="segmented">
     <legend>Forma de la geocerca</legend>
     <label><%= f.radio_button :shape, "circle" %><%= icon("circle", size: 16) %><span>Círculo</span></label>
-    <label><%= f.radio_button :shape, "polygon", disabled: !maps_enabled? %><%= icon("pentagon", size: 16) %><span>Polígono</span></label>
-    <% unless maps_enabled? %><span class="muted small">El polígono necesita el mapa (GOOGLE_MAPS_API_KEY).</span><% end %>
+    <label><%= f.radio_button :shape, "polygon" %><%= icon("pentagon", size: 16) %><span>Polígono</span></label>
   </fieldset>
   <%= f.hidden_field :polygon, value: site.polygon_shape? && site.polygon ? site.polygon.to_json : "" %>
 
   <section class="map-card" aria-labelledby="site-map-title">
     <div class="map-card-head">
       <h3 id="site-map-title"><%= icon("map-pin", size: 18) %>Ubicación y geocerca</h3>
-      <% if maps_enabled? %>
-        <button type="button" class="btn ghost" data-map-locate="site-map">
-          <%= icon("locate-fixed", size: 16) %><span>Usar mi ubicación</span>
-        </button>
-      <% end %>
+      <button type="button" class="btn ghost" data-map-locate="site-map">
+        <%= icon("locate-fixed", size: 16) %><span>Usar mi ubicación</span>
+      </button>
     </div>
-    <% if maps_enabled? %>
-      <div class="map-search" data-map-search="site-map"></div>
-    <% end %>
+    <div class="map-search" data-map-search="site-map" role="search">
+      <label for="site-map-search" class="visually-hidden">Buscar dirección o lugar de la sede</label>
+      <div class="map-search-row">
+        <input type="search" id="site-map-search" placeholder="Buscar dirección o lugar (Enter)" autocomplete="off" enterkeyhint="search">
+        <button type="button" class="btn ghost"><%= icon("search", size: 16) %><span>Buscar</span></button>
+      </div>
+      <p class="muted small" data-map-search-status aria-live="polite" hidden></p>
+      <ul class="map-results" data-map-results aria-label="Resultados de la búsqueda"></ul>
+    </div>
     <%= map_tag("site-picker", site_picker_map_config(site), id: "site-map", height: 420,
                 label: "Mapa para ubicar la sede y dibujar su geocerca") %>
     <div class="map-card-foot" data-shape-only="circle" <%= "hidden" if site.polygon_shape? %>>

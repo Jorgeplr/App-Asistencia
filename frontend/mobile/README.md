@@ -16,7 +16,7 @@ Consume la API Rails descrita en [`docs/api/CONTRATO-API.md`](../../docs/api/CON
 - `expo-location`, `expo-secure-store`, `expo-sqlite`, `expo-file-system`, `expo-image-manipulator`,
   `expo-crypto`, `expo-device`, `@react-native-community/netinfo`
 - `@tanstack/react-query` (datos del servidor) y `zustand` (sesión y cola offline)
-- `react-native-maps` (mapa de la geocerca: Google Maps en Android, Apple Maps en iOS)
+- `@maplibre/maplibre-react-native` v11 (mapa de la geocerca con OpenStreetMap vía OpenFreeMap, sin API key)
 - Pruebas: `jest-expo`
 
 ## Requisitos
@@ -81,10 +81,10 @@ estar en la **misma red** y el firewall de Windows debe permitir el puerto 3010.
 
 `EXPO_PUBLIC_*` se incrusta en el bundle al compilar/servir: si cambias la IP, reinicia `bun run start`.
 
-`GOOGLE_MAPS_API_KEY` (en `frontend/mobile/.env`) es la key de **Maps SDK for Android** para el mapa de la geocerca.
-Se incrusta en el APK al compilar: restríngela en Google Cloud a *Apps de Android* (paquete
-`com.asistencia.app` + SHA-1). Si la cambias, recompila (`bunx expo run:android`); reiniciar el
-servidor JS no basta. En iOS el mapa usa Apple Maps y no necesita key.
+El mapa de la geocerca usa MapLibre con el estilo gratuito de OpenFreeMap (datos de OpenStreetMap) y no
+necesita API key. `EXPO_PUBLIC_MAP_STYLE_URL` (opcional) lo cambia por otro estilo MapLibre. MapLibre es
+código nativo: después de instalarlo o actualizarlo hay que regenerar `android/` y recompilar
+(`bunx expo prebuild --clean` y `bunx expo run:android`).
 
 ## Ejecutar (development build)
 

@@ -1,19 +1,17 @@
 require "test_helper"
 
 class Admin::MapsTest < ActionDispatch::IntegrationTest
-  TEST_KEY = "test-browser-key".freeze
-
   setup do
-    @previous_env = ENV.to_h.slice("GOOGLE_MAPS_API_KEY", "GOOGLE_MAPS_MAP_ID")
-    ENV["GOOGLE_MAPS_API_KEY"] = TEST_KEY
-    ENV.delete("GOOGLE_MAPS_MAP_ID")
+    @previous_env = ENV.to_h.slice("MAP_TILE_URL", "MAP_TILE_ATTRIBUTION")
+    ENV.delete("MAP_TILE_URL")
+    ENV.delete("MAP_TILE_ATTRIBUTION")
     @admin = AdminUser.create!(email: "rrhh@empresa.com", password: "supersecreta")
     @employee = create_employee(code: "EMP001", first_name: "Ana")
     post admin_session_path, params: { email: @admin.email, password: "supersecreta" }
   end
 
   teardown do
-    %w[GOOGLE_MAPS_API_KEY GOOGLE_MAPS_MAP_ID].each { |k| @previous_env.key?(k) ? ENV[k] = @previous_env[k] : ENV.delete(k) }
+    %w[MAP_TILE_URL MAP_TILE_ATTRIBUTION].each { |k| @previous_env.key?(k) ? ENV[k] = @previous_env[k] : ENV.delete(k) }
   end
 
   def map_config(kind)
@@ -31,18 +29,18 @@ class Admin::MapsTest < ActionDispatch::IntegrationTest
                    "shape" => "site[shape]", "polygon" => "site_polygon" }, config["fields"])
     assert_in_delta @employee.site.latitude.to_f, config.dig("site", "lat"), 1e-7
     assert_equal @employee.site.radius_m, config.dig("site", "radius")
-    assert_equal MapsHelper::DEMO_MAP_ID, config["map_id"]
-    # Google Maps se carga una sola vez, async, con idioma y callback; el clusterer con SRI.
-    assert_select "script[src^='https://maps.googleapis.com/maps/api/js'][async]", count: 1
-    src = css_select("script[src^='https://maps.googleapis.com']").first["src"]
-    query = Rack::Utils.parse_query(URI(src).query)
-    assert_equal TEST_KEY, query["key"]
-    assert_equal "AdminMaps.boot", query["callback"]
-    assert_equal "es", query["language"]
-    assert_includes query["libraries"], "places"
-    assert_select "script[src*='markerclusterer@#{MapsHelper::MARKERCLUSTERER_VERSION}'][integrity]", count: 1
+    assert_equal MapsHelper::GEOCODER_URL, config["geocoder_url"]
+    # OpenStreetMap por defecto, con su atribución (obligatoria por licencia).
+    assert_equal MapsHelper::DEFAULT_TILE_URL, config.dig("tiles", "url")
+    assert_includes config.dig("tiles", "attribution"), "OpenStreetMap"
+    # Leaflet y MarkerCluster se cargan una sola vez, con versión fija y SRI; nada de Google.
+    assert_select "script[src='https://unpkg.com/leaflet@#{MapsHelper::LEAFLET_VERSION}/dist/leaflet.js'][integrity][defer]", count: 1
+    assert_select "link[href$='leaflet.css'][integrity]", count: 1
+    assert_select "script[src*='leaflet.markercluster@#{MapsHelper::MARKERCLUSTER_VERSION}'][integrity]", count: 1
+    assert_select "script[src*='googleapis']", count: 0
     assert_select "button[data-map-locate='site-map']"
-    assert_select "[data-map-search='site-map']"
+    assert_select "[data-map-search='site-map'] input[type=search]"
+    assert_select "[data-map-search='site-map'] button[type=button]"
   end
 
   test "new site picker starts without coordinates" do
@@ -53,10 +51,12 @@ class Admin::MapsTest < ActionDispatch::IntegrationTest
     assert config["default_center"].present?
   end
 
-  test "map id comes from the environment" do
-    ENV["GOOGLE_MAPS_MAP_ID"] = "abc123"
+  test "tile server comes from the environment" do
+    ENV["MAP_TILE_URL"] = "https://tiles.example.com/{z}/{x}/{y}.png"
+    ENV["MAP_TILE_ATTRIBUTION"] = "© Ejemplo"
     get admin_sites_path
-    assert_equal "abc123", map_config("overview")["map_id"]
+    assert_equal({ "url" => "https://tiles.example.com/{z}/{x}/{y}.png", "attribution" => "© Ejemplo" },
+                 map_config("overview")["tiles"])
   end
 
   test "record detail shows the point, its accuracy, the site geofence and a summary" do
@@ -83,7 +83,7 @@ class Admin::MapsTest < ActionDispatch::IntegrationTest
     get admin_attendance_record_path(record)
     assert_response :success
     assert_select "[data-map]", count: 0
-    assert_select "script[src*='maps.googleapis.com']", count: 0
+    assert_select "script[src*='leaflet']", count: 0
   end
 
   test "dashboard maps today's records with popups, filters and counts" do
@@ -121,13 +121,12 @@ class Admin::MapsTest < ActionDispatch::IntegrationTest
     assert_nil map_config("overview")["create_url"]
   end
 
-  test "without an API key the panel shows a notice and loads no Google script" do
-    ENV.delete("GOOGLE_MAPS_API_KEY")
+  test "maps need no API key" do
     get edit_admin_site_path(@employee.site)
     assert_response :success
-    assert_select ".map.map-off", text: /GOOGLE_MAPS_API_KEY/
-    assert_select "script[src*='maps.googleapis.com']", count: 0
-    assert_select "[data-map-search]", count: 0
+    assert_select ".map.map-off", count: 0
+    assert_select "[data-map='site-picker']"
+    refute_match(/GOOGLE_MAPS/, response.body)
   end
 
   test "employee names are JSON-escaped in the map config" do

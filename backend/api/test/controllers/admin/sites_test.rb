@@ -2,13 +2,9 @@ require "test_helper"
 
 class Admin::SitesTest < ActionDispatch::IntegrationTest
   setup do
-    @previous_key = ENV["GOOGLE_MAPS_API_KEY"]
-    ENV["GOOGLE_MAPS_API_KEY"] = "test-browser-key"
     AdminUser.create!(email: "rrhh@empresa.com", password: "supersecreta")
     post admin_session_path, params: { email: "rrhh@empresa.com", password: "supersecreta" }
   end
-
-  teardown { @previous_key ? ENV["GOOGLE_MAPS_API_KEY"] = @previous_key : ENV.delete("GOOGLE_MAPS_API_KEY") }
 
   def picker_config
     JSON.parse(css_select("[data-map='site-picker']").first["data-map-config"])
@@ -35,10 +31,9 @@ class Admin::SitesTest < ActionDispatch::IntegrationTest
                    "shape" => "site[shape]", "polygon" => "site_polygon" }, picker_config["fields"])
   end
 
-  test "polygon option is disabled without a maps key" do
-    ENV.delete("GOOGLE_MAPS_API_KEY")
+  test "polygon option is always available" do
     get new_admin_site_path
-    assert_select "input[type=radio][value=polygon][disabled]"
+    assert_select "input[type=radio][value=polygon]:not([disabled])"
   end
 
   test "create a polygon site" do

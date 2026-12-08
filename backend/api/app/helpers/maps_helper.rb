@@ -1,16 +1,23 @@
-# Mapas del panel con Google Maps JavaScript API.
+# Mapas del panel con Leaflet y teselas de OpenStreetMap: gratis y sin API key.
 #
-# Configuración (.env, nunca en git):
-#   GOOGLE_MAPS_API_KEY  key restringida por referrer HTTP al dominio del panel, con
-#                        Maps JavaScript API y Places API (New) habilitadas.
-#   GOOGLE_MAPS_MAP_ID   Map ID para marcadores avanzados. Vacío = DEMO_MAP_ID (solo pruebas).
+# Configuración opcional (.env):
+#   MAP_TILE_URL          plantilla de teselas raster {z}/{x}/{y}. Vacío = OpenStreetMap estándar.
+#   MAP_TILE_ATTRIBUTION  atribución HTML de esas teselas (obligatoria por licencia; se muestra en el mapa).
+# El buscador de direcciones usa Nominatim (geocodificador de OpenStreetMap): una búsqueda por clic.
 #
 # Los mapas son solo para mostrar: la geocerca la decide AttendanceVerifier en el servidor.
 module MapsHelper
-  DEMO_MAP_ID = "DEMO_MAP_ID".freeze
-  MARKERCLUSTERER_VERSION = "2.6.2".freeze
-  # Integridad (SRI) del archivo exacto de unpkg para esa versión.
-  MARKERCLUSTERER_SRI = "sha384-EVwzhfwoZgEjEQ2ffmvGXq5cOevVMtRZTog22siWEV3jCmD0BahdPQHx8y/VIhbi".freeze
+  LEAFLET_VERSION = "1.9.4".freeze
+  MARKERCLUSTER_VERSION = "1.5.3".freeze
+  # Integridad (SRI) de los archivos exactos de unpkg para esas versiones.
+  LEAFLET_JS_SRI = "sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH".freeze
+  LEAFLET_CSS_SRI = "sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H".freeze
+  MARKERCLUSTER_JS_SRI = "sha384-eXVCORTRlv4FUUgS/xmOyr66XBVraen8ATNLMESp92FKXLAMiKkerixTiBvXriZr".freeze
+  MARKERCLUSTER_CSS_SRI = "sha384-pmjIAcz2bAn0xukfxADbZIb3t8oRT9Sv0rvO+BR5Csr6Dhqq+nZs59P0pPKQJkEV".freeze
+
+  DEFAULT_TILE_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png".freeze
+  DEFAULT_TILE_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'.freeze
+  GEOCODER_URL = "https://nominatim.openstreetmap.org/search".freeze
   # Centro inicial para una sede nueva sin coordenadas (Guayaquil).
   DEFAULT_CENTER = { lat: -2.170998, lng: -79.922359 }.freeze
   # Tope de puntos en el mapa del día, para que el panel siga fluido.
@@ -25,43 +32,28 @@ module MapsHelper
   }.freeze
   SITE_COLOR = "#0369A1".freeze
 
-  def google_maps_api_key
-    ENV["GOOGLE_MAPS_API_KEY"].presence
-  end
-
-  def google_maps_map_id
-    ENV["GOOGLE_MAPS_MAP_ID"].presence || DEMO_MAP_ID
-  end
-
-  def maps_enabled?
-    google_maps_api_key.present?
-  end
-
-  def google_maps_script_url
-    params = {
-      key: google_maps_api_key, v: "weekly", libraries: "marker,places,geometry",
-      language: "es", region: "EC", loading: "async", callback: "AdminMaps.boot"
+  def map_tiles
+    {
+      url: ENV["MAP_TILE_URL"].presence || DEFAULT_TILE_URL,
+      attribution: ENV["MAP_TILE_ATTRIBUTION"].presence || DEFAULT_TILE_ATTRIBUTION
     }
-    "https://maps.googleapis.com/maps/api/js?#{params.to_query}"
   end
 
-  def markerclusterer_url
-    "https://unpkg.com/@googlemaps/markerclusterer@#{MARKERCLUSTERER_VERSION}/dist/index.min.js"
+  def leaflet_url(file)
+    "https://unpkg.com/leaflet@#{LEAFLET_VERSION}/dist/#{file}"
+  end
+
+  def markercluster_url(file)
+    "https://unpkg.com/leaflet.markercluster@#{MARKERCLUSTER_VERSION}/dist/#{file}"
   end
 
   # Contenedor de un mapa. `kind`: site-picker | record | overview (ver admin/shared/_map_assets).
-  # Sin key configurada se muestra un aviso en lugar del mapa.
   def map_tag(kind, config, label:, height: 380, id: nil)
-    include_map_assets if maps_enabled?
-    placeholder = if maps_enabled?
-      safe_join([tag.span(class: "map-spinner", "aria-hidden": true), tag.span("Cargando mapa…")])
-    else
-      safe_join([icon("map", size: 22), tag.span("Mapa no disponible: falta configurar GOOGLE_MAPS_API_KEY.")])
-    end
+    include_map_assets
+    placeholder = safe_join([tag.span(class: "map-spinner", "aria-hidden": true), tag.span("Cargando mapa…")])
     tag.div(placeholder,
-            id: id, class: token_list("map", "map-off" => !maps_enabled?), style: "height: #{height.to_i}px",
-            role: "region", "aria-label": label,
-            data: { map: kind, map_config: config.merge(map_id: google_maps_map_id).to_json })
+            id: id, class: "map", style: "height: #{height.to_i}px", role: "region", "aria-label": label,
+            data: { map: kind, map_config: config.merge(tiles: map_tiles).to_json })
   end
 
   def status_counts_for(records)
@@ -85,7 +77,8 @@ module MapsHelper
       fields: { lat: "site_latitude", lng: "site_longitude", radius: "site_radius_m",
                 shape: "site[shape]", polygon: "site_polygon" },
       radius_max: Site::MAX_RADIUS_M,
-      polygon_max: Site::POLYGON_POINTS.max
+      polygon_max: Site::POLYGON_POINTS.max,
+      geocoder_url: GEOCODER_URL
     }
   end
 

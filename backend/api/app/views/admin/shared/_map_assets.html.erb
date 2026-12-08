@@ -1,4 +1,8 @@
-<%# Google Maps JS API + MarkerClusterer (versión fija + SRI) y el inicializador de los mapas del panel. Lo incluye MapsHelper#map_tag. %>
+<%# Leaflet + MarkerCluster (versión fija + SRI), teselas de OpenStreetMap y el inicializador de los mapas del panel. Lo incluye MapsHelper#map_tag. %>
+<link rel="stylesheet" href="<%= leaflet_url("leaflet.css") %>" integrity="<%= MapsHelper::LEAFLET_CSS_SRI %>" crossorigin="anonymous">
+<link rel="stylesheet" href="<%= markercluster_url("MarkerCluster.css") %>" integrity="<%= MapsHelper::MARKERCLUSTER_CSS_SRI %>" crossorigin="anonymous">
+<script defer src="<%= leaflet_url("leaflet.js") %>" integrity="<%= MapsHelper::LEAFLET_JS_SRI %>" crossorigin="anonymous"></script>
+<script defer src="<%= markercluster_url("leaflet.markercluster.js") %>" integrity="<%= MapsHelper::MARKERCLUSTER_JS_SRI %>" crossorigin="anonymous"></script>
 <template id="map-glyphs">
   <% MapsHelper::STATUS_GLYPHS.each do |status, glyph| %><span data-glyph="<%= status %>"><%= icon(glyph, size: 16) %></span><% end %>
   <span data-glyph="site"><%= icon("building", size: 16) %></span>
@@ -8,8 +12,8 @@
   (function () {
     "use strict";
     var COLORS = <%= raw MapsHelper::STATUS_COLORS.merge("site" => MapsHelper::SITE_COLOR).to_json %>;
+    var M_PER_DEG = 6371008.8 * Math.PI / 180;
     var instances = [];
-    var booted = false;
 
     function ready(fn) {
       if (document.readyState !== "loading") fn();
@@ -18,24 +22,11 @@
     function mapElements() { return Array.prototype.slice.call(document.querySelectorAll("[data-map]")); }
 
     function showMessage(el, text) {
-      el.classList.remove("map-ready");
+      el.classList.remove("map-ready", "map-live");
       el.classList.add("map-off");
       el.textContent = text;
       el.setAttribute("role", "alert");
     }
-
-    // La key fue rechazada (no habilitada, mal restringida o sin facturación).
-    window.gm_authFailure = function () {
-      mapElements().forEach(function (el) {
-        showMessage(el, "Google Maps rechazó la API key. Revisa que tenga habilitada Maps JavaScript API y que este dominio esté permitido.");
-      });
-    };
-    ready(function () {
-      setTimeout(function () {
-        if (booted) return;
-        mapElements().forEach(function (el) { showMessage(el, "No se pudo cargar Google Maps. Revisa tu conexión y recarga la página."); });
-      }, 15000);
-    });
 
     function glyph(name) {
       var tpl = document.getElementById("map-glyphs");
@@ -44,23 +35,25 @@
     }
 
     // Pin redondo con icono: el estado se lee por icono + color (+ texto en el popup y la leyenda).
-    function pin(kind, opts) {
+    function pinNode(kind, opts) {
       opts = opts || {};
       var el = document.createElement("div");
       el.className = "map-pin" + (opts.large ? " map-pin-lg" : "");
       el.style.setProperty("--pin", COLORS[kind] || COLORS.site);
       el.appendChild(glyph(kind === "site" ? "site" : (opts.glyph || kind)));
-      if (opts.label) {
-        var wrap = document.createElement("div");
-        wrap.className = "map-pin-wrap";
-        var tag = document.createElement("span");
-        tag.className = "map-pin-label";
-        tag.textContent = opts.label;
-        wrap.appendChild(el);
-        wrap.appendChild(tag);
-        return wrap;
-      }
-      return el;
+      if (!opts.label) return el;
+      var wrap = document.createElement("div");
+      wrap.className = "map-pin-wrap";
+      var tag = document.createElement("span");
+      tag.className = "map-pin-label";
+      tag.textContent = opts.label;
+      wrap.appendChild(el);
+      wrap.appendChild(tag);
+      return wrap;
+    }
+    // Ícono sin tamaño: el CSS centra el pin sobre la coordenada.
+    function pinIcon(kind, opts) {
+      return L.divIcon({ className: "map-icon", html: pinNode(kind, opts), iconSize: null });
     }
 
     function valid(lat, lng) {
@@ -68,76 +61,72 @@
         Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
     }
 
-    function baseMap(el, cfg, opts) {
+    // Aviso flotante abajo al centro (no intercepta clics).
+    function hintNode(el, text) {
+      var hint = document.createElement("div");
+      hint.className = "map-hint";
+      hint.textContent = text;
+      el.appendChild(hint);
+      return hint;
+    }
+
+    function baseMap(el, cfg, view) {
       el.textContent = "";
-      var map = new google.maps.Map(el, Object.assign({
-        mapId: cfg.map_id,
-        gestureHandling: "cooperative",
-        clickableIcons: false,
-        streetViewControl: false,
-        fullscreenControl: true,
-        mapTypeControl: true,
-        mapTypeControlOptions: {
-          style: google.maps.MapTypeControlStyle.DROPDOWN_MENU,
-          mapTypeIds: ["roadmap", "hybrid"],
-          position: google.maps.ControlPosition.TOP_RIGHT
-        }
-      }, opts || {}));
-      google.maps.event.addListenerOnce(map, "tilesloaded", function () { el.classList.add("map-ready"); });
       el.classList.add("map-live");
+      var map = L.map(el, { zoomControl: true, scrollWheelZoom: false, maxZoom: 19 });
+      // La rueda solo hace zoom después de hacer clic en el mapa, para no secuestrar el scroll de la página.
+      map.on("click focus", function () { map.scrollWheelZoom.enable(); });
+      map.on("mouseout blur", function () { map.scrollWheelZoom.disable(); });
+      var tiles = L.tileLayer(cfg.tiles.url, { maxZoom: 19, attribution: cfg.tiles.attribution }).addTo(map);
+      var loaded = false, errors = 0;
+      tiles.on("load", function () { loaded = true; el.classList.add("map-ready"); });
+      tiles.on("tileerror", function () {
+        if (loaded || ++errors < 6 || el.querySelector(".map-tiles-error")) return;
+        hintNode(el, "No se pudieron cargar las teselas del mapa. Revisa tu conexión.").classList.add("map-tiles-error");
+      });
+      map.attributionControl.setPrefix(false);
+      map.setView(view.center, view.zoom);
       instances.push(map);
       return map;
     }
 
-    function siteCircle(map, s, opts) {
-      return new google.maps.Circle(Object.assign({
-        map: map, center: { lat: s.lat, lng: s.lng }, radius: s.radius,
-        strokeColor: COLORS.site, strokeOpacity: 0.9, strokeWeight: 2,
-        fillColor: COLORS.site, fillOpacity: 0.1, clickable: false
-      }, opts || {}));
-    }
+    var SHAPE_STYLE = { color: COLORS.site, opacity: 0.9, weight: 2, fillColor: COLORS.site, fillOpacity: 0.1, interactive: false };
 
-    function toPath(poly) { return (poly || []).map(function (p) { return { lat: p[0], lng: p[1] }; }); }
     function isPolygon(s) { return s.shape === "polygon" && s.polygon && s.polygon.length >= 3; }
 
     // Geocerca de una sede según su forma. Devuelve sus límites para encuadrar el mapa.
     function siteShape(map, s) {
-      if (isPolygon(s)) {
-        var poly = new google.maps.Polygon({
-          map: map, paths: toPath(s.polygon), clickable: false,
-          strokeColor: COLORS.site, strokeOpacity: 0.9, strokeWeight: 2, fillColor: COLORS.site, fillOpacity: 0.1
-        });
-        var b = new google.maps.LatLngBounds();
-        poly.getPath().forEach(function (ll) { b.extend(ll); });
-        return b;
-      }
-      return siteCircle(map, s).getBounds();
+      var layer = isPolygon(s) ? L.polygon(s.polygon, SHAPE_STYLE) : L.circle([s.lat, s.lng], L.extend({ radius: s.radius }, SHAPE_STYLE));
+      return layer.addTo(map).getBounds();
     }
     function geofenceTitle(s) {
       return s.name + (isPolygon(s) ? " · geocerca dibujada (" + s.polygon.length + " puntos)" : " · geocerca de " + s.radius + " m");
     }
 
-    function marker(map, position, content, title, extra) {
-      return new google.maps.marker.AdvancedMarkerElement(Object.assign({
-        map: map, position: position, content: content, title: title
-      }, extra || {}));
-    }
-
     // Popup armado con nodos de texto: los nombres nunca se interpretan como HTML.
+    function popupHeader(text) {
+      var h = document.createElement("strong");
+      h.className = "map-popup-title";
+      h.textContent = text;
+      return h;
+    }
     function popupNode(p) {
       var box = document.createElement("div");
       box.className = "map-popup";
+      box.appendChild(popupHeader(p.title));
       var status = document.createElement("span");
       status.className = "tag " + p.status;
       status.textContent = p.label;
+      box.appendChild(status);
       var sub = document.createElement("div");
       sub.textContent = p.subtitle || "";
-      var detail = document.createElement("div");
-      detail.className = "muted";
-      detail.textContent = p.detail || "";
-      box.appendChild(status);
       box.appendChild(sub);
-      if (p.detail) box.appendChild(detail);
+      if (p.detail) {
+        var detail = document.createElement("div");
+        detail.className = "muted";
+        detail.textContent = p.detail;
+        box.appendChild(detail);
+      }
       if (p.url) {
         var a = document.createElement("a");
         a.href = p.url;
@@ -147,108 +136,79 @@
       }
       return box;
     }
-    function popupHeader(text) {
-      var h = document.createElement("strong");
-      h.className = "map-popup-title";
-      h.textContent = text;
-      return h;
-    }
 
     // ---------- Detalle de marcación y vistas generales (dashboard, sedes) ----------
     function initView(el, cfg) {
       var first = cfg.sites && cfg.sites[0];
-      var map = baseMap(el, cfg, { center: first ? { lat: first.lat, lng: first.lng } : cfg.default_center || { lat: -2.170998, lng: -79.922359 }, zoom: first ? 15 : 12 });
-      var bounds = new google.maps.LatLngBounds();
-      var info = new google.maps.InfoWindow({ maxWidth: 280 });
-      var byStatus = {};
+      var map = baseMap(el, cfg, {
+        center: first && valid(first.lat, first.lng) ? [first.lat, first.lng] : [<%= MapsHelper::DEFAULT_CENTER[:lat] %>, <%= MapsHelper::DEFAULT_CENTER[:lng] %>],
+        zoom: first ? 15 : 12
+      });
+      var bounds = L.latLngBounds([]);
       var all = [];
 
       (cfg.sites || []).forEach(function (s) {
         if (!valid(s.lat, s.lng)) return;
-        bounds.union(siteShape(map, s));
-        marker(map, { lat: s.lat, lng: s.lng }, pin("site", { label: s.name }), geofenceTitle(s), { zIndex: 1 });
+        bounds.extend(siteShape(map, s));
+        L.marker([s.lat, s.lng], { icon: pinIcon("site", { label: s.name }), title: geofenceTitle(s), alt: geofenceTitle(s), keyboard: false, zIndexOffset: -100 }).addTo(map);
       });
+
+      var useCluster = cfg.cluster && L.markerClusterGroup;
+      var group = useCluster ? L.markerClusterGroup({
+        showCoverageOnHover: false,
+        maxClusterRadius: 50,
+        iconCreateFunction: function (cluster) {
+          var div = document.createElement("div");
+          div.className = "map-cluster";
+          div.textContent = String(cluster.getChildCount());
+          div.title = cluster.getChildCount() + " marcaciones aquí: acércate para verlas";
+          return L.divIcon({ className: "map-icon", html: div, iconSize: null });
+        }
+      }) : L.layerGroup();
+      group.addTo(map);
 
       (cfg.points || []).forEach(function (p) {
         if (!valid(p.lat, p.lng)) return;
-        var pos = { lat: p.lat, lng: p.lng };
+        var pos = [p.lat, p.lng];
         bounds.extend(pos);
         if (p.accuracy > 0 && !cfg.cluster) {
-          var acc = new google.maps.Circle({
-            map: map, center: pos, radius: p.accuracy, strokeOpacity: 0, fillColor: COLORS[p.status], fillOpacity: 0.16, clickable: false
-          });
-          bounds.union(acc.getBounds());
+          var acc = L.circle(pos, { radius: p.accuracy, stroke: false, fillColor: COLORS[p.status], fillOpacity: 0.16, interactive: false }).addTo(map);
+          bounds.extend(acc.getBounds());
         }
-        var m = marker(map, pos, pin(p.status, { large: !cfg.cluster }), (p.title ? p.title + " · " : "Punto marcado · ") + p.label,
-          { gmpClickable: !!p.title, zIndex: 10 });
+        var title = (p.title ? p.title + " · " : "Punto marcado · ") + p.label;
+        var m = L.marker(pos, { icon: pinIcon(p.status, { large: !cfg.cluster }), title: title, alt: title, keyboard: !!p.title, interactive: !!p.title, zIndexOffset: 100 });
         m.__status = p.status;
+        if (p.title) m.bindPopup(popupNode(p), { maxWidth: 280 });
         all.push(m);
-        (byStatus[p.status] = byStatus[p.status] || []).push(m);
-        if (p.title) {
-          m.addEventListener("gmp-click", function () {
-            info.setHeaderContent(popupHeader(p.title));
-            info.setContent(popupNode(p));
-            info.open({ map: map, anchor: m, shouldFocus: true });
-          });
-        }
-        if (cfg.link_line && cfg.sites[0] && valid(cfg.sites[0].lat, cfg.sites[0].lng)) {
-          new google.maps.Polyline({
-            map: map, path: [{ lat: cfg.sites[0].lat, lng: cfg.sites[0].lng }, pos], clickable: false,
-            strokeOpacity: 0, icons: [{ icon: { path: "M 0,-1 0,1", strokeOpacity: 0.9, strokeColor: COLORS[p.status], scale: 3 }, offset: "0", repeat: "14px" }]
-          });
+        group.addLayer(m);
+        if (cfg.link_line && first && valid(first.lat, first.lng)) {
+          L.polyline([[first.lat, first.lng], pos], { color: COLORS[p.status], weight: 3, opacity: 0.9, dashArray: "2 10", lineCap: "round", interactive: false }).addTo(map);
         }
       });
 
-      var clusterer = null;
-      if (cfg.cluster && all.length && window.markerClusterer) {
-        all.forEach(function (m) { m.map = null; });
-        clusterer = new markerClusterer.MarkerClusterer({
-          map: map, markers: all,
-          renderer: {
-            render: function (cluster) {
-              var div = document.createElement("div");
-              div.className = "map-cluster";
-              div.textContent = String(cluster.count);
-              return new google.maps.marker.AdvancedMarkerElement({
-                position: cluster.position, content: div, title: cluster.count + " marcaciones aquí: acércate para verlas", zIndex: 100 + cluster.count
-              });
-            }
-          }
-        });
-      }
-
       if (cfg.create_url) {
-        var createInfo = new google.maps.InfoWindow({ maxWidth: 260 });
-        var tip = document.createElement("div");
-        tip.className = "map-hint";
-        tip.textContent = "Haz clic en el mapa para crear una sede en ese punto";
-        map.controls[google.maps.ControlPosition.BOTTOM_CENTER].push(tip);
-        map.setOptions({ draggableCursor: "crosshair" });
-        map.addListener("click", function (e) {
-          var p = { lat: e.latLng.lat(), lng: e.latLng.lng() };
+        hintNode(el, "Haz clic en el mapa para crear una sede en ese punto");
+        el.classList.add("map-crosshair");
+        map.on("click", function (e) {
           var box = document.createElement("div");
           box.className = "map-popup";
+          box.appendChild(popupHeader("Nueva sede"));
           var coords = document.createElement("div");
           coords.className = "muted";
-          coords.textContent = p.lat.toFixed(6) + ", " + p.lng.toFixed(6);
+          coords.textContent = e.latlng.lat.toFixed(6) + ", " + e.latlng.lng.toFixed(6);
           var a = document.createElement("a");
           a.className = "btn map-popup-link";
-          a.href = cfg.create_url + "?lat=" + p.lat.toFixed(7) + "&lng=" + p.lng.toFixed(7);
+          a.href = cfg.create_url + "?lat=" + e.latlng.lat.toFixed(7) + "&lng=" + e.latlng.lng.toFixed(7);
           a.textContent = "Crear sede aquí";
           box.appendChild(coords);
           box.appendChild(a);
-          info.close();
-          createInfo.setHeaderContent(popupHeader("Nueva sede"));
-          createInfo.setContent(box);
-          createInfo.setPosition(p);
-          createInfo.open({ map: map, shouldFocus: true });
+          L.popup({ maxWidth: 260 }).setLatLng(e.latlng).setContent(box).openOn(map);
         });
       }
 
       function fit() {
-        if (bounds.isEmpty()) return;
-        map.fitBounds(bounds, { top: 56, right: 56, bottom: 40, left: 40 });
-        google.maps.event.addListenerOnce(map, "idle", function () { if (map.getZoom() > 18) map.setZoom(18); });
+        if (!bounds.isValid()) return;
+        map.fitBounds(bounds, { paddingTopLeft: [40, 56], paddingBottomRight: [56, 40], maxZoom: 18 });
       }
       fit();
 
@@ -260,13 +220,31 @@
           btn.setAttribute("aria-pressed", on ? "true" : "false");
           var hidden = {};
           scope.querySelectorAll("[data-map-filter][aria-pressed='false']").forEach(function (b) { hidden[b.getAttribute("data-map-filter")] = true; });
+          map.closePopup();
+          group.clearLayers();
           var visible = all.filter(function (m) { return !hidden[m.__status]; });
-          info.close();
-          if (clusterer) { clusterer.clearMarkers(); clusterer.addMarkers(visible); }
-          else all.forEach(function (m) { m.map = hidden[m.__status] ? null : map; });
+          if (group.addLayers) group.addLayers(visible);
+          else visible.forEach(function (m) { group.addLayer(m); });
         });
       });
       scope.querySelectorAll("[data-map-fit]").forEach(function (btn) { btn.addEventListener("click", fit); });
+    }
+
+    // ---------- Geometría local (metros) ----------
+    function offset(center, meters, bearingDeg) {
+      var b = bearingDeg * Math.PI / 180;
+      return L.latLng(
+        center.lat + (meters * Math.cos(b)) / M_PER_DEG,
+        center.lng + (meters * Math.sin(b)) / (M_PER_DEG * Math.cos(center.lat * Math.PI / 180))
+      );
+    }
+    // Área aproximada (shoelace sobre un plano local): solo para mostrar.
+    function areaM2(points) {
+      if (points.length < 3) return 0;
+      var lat0 = points[0][0] * Math.PI / 180, sum = 0;
+      var xy = points.map(function (p) { return [p[1] * M_PER_DEG * Math.cos(lat0), p[0] * M_PER_DEG]; });
+      for (var i = 0, j = xy.length - 1; i < xy.length; j = i++) sum += xy[j][0] * xy[i][1] - xy[i][0] * xy[j][1];
+      return Math.abs(sum) / 2;
     }
 
     // ---------- Formulario de sede ----------
@@ -281,12 +259,15 @@
       var clearBtn = document.querySelector("[data-polygon-clear='" + el.id + "']");
       var checked = shapeInputs.filter(function (i) { return i.checked; })[0];
       var mode = checked ? checked.value : "circle";
-      var polygon = null;
       var s = cfg.site || {};
       var has = valid(s.lat, s.lng);
-      var start = has ? { lat: s.lat, lng: s.lng } : cfg.default_center;
-      var map = baseMap(el, cfg, { center: start, zoom: has ? 17 : 12, draggableCursor: "crosshair" });
-      var circle = null, pinMarker = null, syncing = false;
+      var start = has ? [s.lat, s.lng] : [cfg.default_center.lat, cfg.default_center.lng];
+      var map = baseMap(el, cfg, { center: start, zoom: has ? 17 : 12 });
+      el.classList.add("map-crosshair");
+      var hint = hintNode(el, "");
+
+      // --- Círculo: pin central arrastrable + manija en el borde para el radio ---
+      var circle = null, centerMarker = null, radiusHandle = null;
 
       function radius() {
         var r = parseInt(radiusInput && radiusInput.value, 10);
@@ -296,92 +277,102 @@
         latInput.value = pos.lat.toFixed(7);
         lngInput.value = pos.lng.toFixed(7);
       }
+      function handlePos() { return offset(circle.getLatLng(), circle.getRadius(), 90); }
+
       function place(pos, opts) {
         opts = opts || {};
-        if (!pinMarker) {
-          pinMarker = marker(map, pos, pin("site", { large: true }), "Ubicación de la sede (arrástrala para ajustar)", { gmpDraggable: true, zIndex: 10 });
-          pinMarker.addListener("drag", function () { syncing = true; circle.setCenter(pinMarker.position); syncing = false; });
-          pinMarker.addListener("dragend", function () { writeFields(latLng(pinMarker.position)); });
-          circle = siteCircle(map, { lat: pos.lat, lng: pos.lng, radius: radius() }, { editable: true, fillOpacity: 0.14 });
-          // Arrastrar el borde del círculo cambia el radio; arrastrar el centro mueve la sede.
-          circle.addListener("radius_changed", function () {
-            if (syncing) return;
-            var r = Math.max(1, Math.min(Math.round(circle.getRadius()), cfg.radius_max));
+        pos = L.latLng(pos);
+        if (!circle) {
+          circle = L.circle(pos, L.extend({ radius: radius() }, SHAPE_STYLE, { fillOpacity: 0.14 }));
+          centerMarker = L.marker(pos, {
+            icon: pinIcon("site", { large: true }), draggable: true, zIndexOffset: 200,
+            title: "Ubicación de la sede (arrástrala para ajustar)", alt: "Ubicación de la sede"
+          });
+          radiusHandle = L.marker(pos, {
+            icon: L.divIcon({ className: "map-icon", html: '<div class="map-handle map-handle-radius"></div>', iconSize: null }),
+            draggable: true, zIndexOffset: 300, title: "Arrastra para cambiar el radio", alt: "Borde de la geocerca"
+          });
+          centerMarker.on("drag", function () {
+            circle.setLatLng(centerMarker.getLatLng());
+            radiusHandle.setLatLng(handlePos());
+          });
+          centerMarker.on("dragend", function () { writeFields(centerMarker.getLatLng()); });
+          radiusHandle.on("drag", function () {
+            var r = Math.max(1, Math.min(Math.round(map.distance(circle.getLatLng(), radiusHandle.getLatLng())), cfg.radius_max));
+            circle.setRadius(r);
             if (radiusInput) radiusInput.value = r;
           });
-          circle.addListener("center_changed", function () {
-            if (syncing) return;
-            var c = latLng(circle.getCenter());
-            pinMarker.position = c;
-            writeFields(c);
-          });
-        } else {
-          syncing = true;
-          pinMarker.position = pos;
-          circle.setCenter(pos);
-          syncing = false;
+          radiusHandle.on("dragend", function () { radiusHandle.setLatLng(handlePos()); });
         }
+        circle.setLatLng(pos);
+        centerMarker.setLatLng(pos);
+        radiusHandle.setLatLng(handlePos());
         if (opts.write) writeFields(pos);
-        if (opts.fit) map.fitBounds(circle.getBounds(), 48);
-        hint.hidden = true;
-        // En modo polígono el pin y el círculo existen pero no se muestran.
-        if (mode === "polygon") { circle.setMap(null); pinMarker.map = null; }
+        if (opts.fit) map.fitBounds(circle.getBounds(), { padding: [48, 48] });
+        showCircle(mode !== "polygon");
+        updateHint();
       }
-      function latLng(p) {
-        return typeof p.lat === "function" ? { lat: p.lat(), lng: p.lng() } : { lat: p.lat, lng: p.lng };
-      }
-
-      var hint = document.createElement("div");
-      hint.className = "map-hint";
-      hint.textContent = "Haz clic en el mapa o busca una dirección para ubicar la sede";
-      map.controls[google.maps.ControlPosition.BOTTOM_CENTER].push(hint);
-      if (has) {
-        place(start);
-        map.fitBounds(circle.getBounds(), 48);
+      function showCircle(on) {
+        [circle, centerMarker, radiusHandle].forEach(function (layer) {
+          if (!layer) return;
+          if (on) layer.addTo(map); else layer.remove();
+        });
       }
 
-      map.addListener("click", function (e) {
-        if (mode === "polygon") addVertex(latLng(e.latLng));
-        else place(latLng(e.latLng), { write: true });
-      });
+      // --- Polígono: vértices arrastrables, clic agrega, clic derecho borra, puntos medios insertan ---
+      var points = (s.polygon || []).map(function (p) { return L.latLng(p[0], p[1]); });
+      var polygon = L.polygon([], L.extend({}, SHAPE_STYLE, { fillOpacity: 0.14 }));
+      var vertexLayer = L.layerGroup();
+
+      function vertexIcon(mid) {
+        return L.divIcon({ className: "map-icon", html: '<div class="map-handle' + (mid ? " map-handle-mid" : "") + '"></div>', iconSize: null });
+      }
+
+      function redrawPolygon() {
+        polygon.setLatLngs(points);
+        vertexLayer.clearLayers();
+        points.forEach(function (ll, i) {
+          var v = L.marker(ll, { icon: vertexIcon(false), draggable: true, zIndexOffset: 300, title: "Punto " + (i + 1) + ": arrástralo; clic derecho lo borra", alt: "Punto " + (i + 1) });
+          v.on("drag", function () { points[i] = v.getLatLng(); polygon.setLatLngs(points); });
+          v.on("dragend", function () { syncPolygon(); redrawPolygon(); });
+          v.on("contextmenu", function (e) {
+            if (e.originalEvent) e.originalEvent.preventDefault();
+            points.splice(i, 1);
+            changed();
+          });
+          vertexLayer.addLayer(v);
+        });
+        if (points.length >= 2 && points.length < cfg.polygon_max) {
+          points.forEach(function (ll, i) {
+            if (points.length < 3 && i === points.length - 1) return;
+            var next = points[(i + 1) % points.length];
+            var mid = L.latLng((ll.lat + next.lat) / 2, (ll.lng + next.lng) / 2);
+            var m = L.marker(mid, { icon: vertexIcon(true), zIndexOffset: 250, title: "Clic para agregar un punto aquí", alt: "Agregar punto" });
+            m.on("click", function (e) { L.DomEvent.stop(e); points.splice(i + 1, 0, mid); changed(); });
+            vertexLayer.addLayer(m);
+          });
+        }
+      }
+      function changed() { redrawPolygon(); syncPolygon(); }
 
       function addVertex(pos) {
-        var path = ensurePolygon().getPath();
-        if (path.getLength() >= cfg.polygon_max) {
+        if (points.length >= cfg.polygon_max) {
           if (polyInfo) polyInfo.textContent = "Máximo " + cfg.polygon_max + " puntos.";
           return;
         }
-        path.push(new google.maps.LatLng(pos.lat, pos.lng));
-      }
-
-      function ensurePolygon() {
-        if (polygon) return polygon;
-        polygon = new google.maps.Polygon({
-          map: map, paths: toPath(s.polygon), editable: true, clickable: true,
-          strokeColor: COLORS.site, strokeOpacity: 0.9, strokeWeight: 2, fillColor: COLORS.site, fillOpacity: 0.14
-        });
-        // Clic dentro del área agrega un punto (salvo sobre un vértice o un punto medio).
-        polygon.addListener("click", function (e) { if (e.vertex == null && e.edge == null) addVertex(latLng(e.latLng)); });
-        // Clic derecho sobre un vértice lo borra.
-        polygon.addListener("contextmenu", function (e) { if (e.vertex != null) polygon.getPath().removeAt(e.vertex); });
-        var path = polygon.getPath();
-        ["insert_at", "remove_at", "set_at"].forEach(function (ev) { path.addListener(ev, syncPolygon); });
-        return polygon;
+        points.push(L.latLng(pos));
+        changed();
       }
 
       function syncPolygon() {
-        var path = polygon ? polygon.getPath() : null;
-        var pts = path ? path.getArray().map(function (ll) { return [+ll.lat().toFixed(7), +ll.lng().toFixed(7)]; }) : [];
+        var pts = points.map(function (ll) { return [+ll.lat.toFixed(7), +ll.lng.toFixed(7)]; });
         polygonInput.value = pts.length ? JSON.stringify(pts) : "";
         if (undoBtn) undoBtn.disabled = pts.length === 0;
         if (clearBtn) clearBtn.disabled = pts.length === 0;
         if (polyInfo) {
           if (!pts.length) polyInfo.textContent = "Haz clic en el mapa para marcar las esquinas del área.";
           else if (pts.length < 3) polyInfo.textContent = pts.length + (pts.length === 1 ? " punto" : " puntos") + " · faltan " + (3 - pts.length) + " para cerrar el área";
-          else {
-            var area = google.maps.geometry ? google.maps.geometry.spherical.computeArea(path) : 0;
-            polyInfo.textContent = pts.length + " puntos · ~" + Math.round(area).toLocaleString("es-EC") + " m²";
-          }
+          else polyInfo.textContent = pts.length + " puntos · ~" + Math.round(areaM2(pts)).toLocaleString("es-EC") + " m²";
         }
         // Centro aproximado (promedio) solo para mostrar: el servidor guarda el centroide exacto.
         if (mode === "polygon" && pts.length >= 3) {
@@ -390,147 +381,181 @@
             lng: pts.reduce(function (a, p) { return a + p[1]; }, 0) / pts.length
           });
         }
-        if (mode === "polygon") hint.hidden = pts.length > 0;
+        updateHint();
       }
 
       // Al pasar a polígono sin puntos: cuadrado inscrito en el círculo actual.
       function seedSquare() {
-        if (!circle || !google.maps.geometry) return;
-        var c = circle.getCenter();
-        var r = circle.getRadius();
-        [45, 135, 225, 315].forEach(function (h) {
-          polygon.getPath().push(google.maps.geometry.spherical.computeOffset(c, r, h));
-        });
+        if (!circle) return;
+        var c = circle.getLatLng(), r = circle.getRadius();
+        points = [45, 135, 225, 315].map(function (h) { return offset(c, r, h); });
+        changed();
       }
 
       function fitPolygon() {
-        if (!polygon || polygon.getPath().getLength() < 2) return;
-        var b = new google.maps.LatLngBounds();
-        polygon.getPath().forEach(function (ll) { b.extend(ll); });
-        map.fitBounds(b, 48);
+        if (points.length < 2) return;
+        map.fitBounds(L.latLngBounds(points), { padding: [48, 48] });
+      }
+
+      function updateHint() {
+        if (mode === "polygon") {
+          hint.textContent = "Haz clic en el mapa para marcar cada esquina del área";
+          hint.hidden = points.length > 0;
+        } else {
+          hint.textContent = "Haz clic en el mapa o busca una dirección para ubicar la sede";
+          hint.hidden = !!circle;
+        }
       }
 
       function setMode(next) {
         mode = next;
         var poly = mode === "polygon";
         if (poly) {
-          ensurePolygon().setMap(map);
-          if (polygon.getPath().getLength() === 0) seedSquare();
+          polygon.addTo(map);
+          vertexLayer.addTo(map);
+          if (!points.length) seedSquare();
+          else changed();
           fitPolygon();
-        } else if (polygon) {
-          polygon.setMap(null);
+        } else {
+          polygon.remove();
+          vertexLayer.remove();
+          if (!circle) fromFields();
         }
-        if (circle) circle.setMap(poly ? null : map);
-        if (pinMarker) pinMarker.map = poly ? null : map;
-        if (!poly && !pinMarker) fromFields();
+        showCircle(!poly);
         latInput.readOnly = poly;
         lngInput.readOnly = poly;
         if (radiusInput) radiusInput.required = !poly;
         document.querySelectorAll("[data-shape-only]").forEach(function (node) {
           node.hidden = node.getAttribute("data-shape-only") !== mode;
         });
-        hint.textContent = poly ? "Haz clic en el mapa para marcar cada esquina del área"
-                                : "Haz clic en el mapa o busca una dirección para ubicar la sede";
-        hint.hidden = poly ? polygon.getPath().getLength() > 0 : !!pinMarker;
         syncPolygon();
       }
 
+      map.on("click", function (e) {
+        if (mode === "polygon") addVertex(e.latlng);
+        else place(e.latlng, { write: true });
+      });
+
       function goTo(pos) {
-        if (mode === "polygon") { map.panTo(pos); if (map.getZoom() < 17) map.setZoom(18); }
+        if (mode === "polygon") map.setView(pos, Math.max(map.getZoom(), 18));
         else place(pos, { write: true, fit: true });
       }
 
       shapeInputs.forEach(function (input) {
         input.addEventListener("change", function () { if (input.checked) setMode(input.value); });
       });
-      if (undoBtn) undoBtn.addEventListener("click", function () {
-        if (polygon && polygon.getPath().getLength()) polygon.getPath().pop();
-      });
-      if (clearBtn) clearBtn.addEventListener("click", function () {
-        if (polygon) polygon.getPath().clear();
-        syncPolygon();
-      });
+      if (undoBtn) undoBtn.addEventListener("click", function () { points.pop(); changed(); });
+      if (clearBtn) clearBtn.addEventListener("click", function () { points = []; changed(); });
 
       function fromFields() {
         var lat = parseFloat(String(latInput.value).replace(",", "."));
         var lng = parseFloat(String(lngInput.value).replace(",", "."));
         if (!valid(lat, lng)) return;
-        place({ lat: lat, lng: lng });
-        if (!map.getBounds() || !map.getBounds().contains({ lat: lat, lng: lng })) map.panTo({ lat: lat, lng: lng });
+        place([lat, lng]);
+        if (!map.getBounds().contains([lat, lng])) map.panTo([lat, lng]);
       }
-      latInput.addEventListener("input", fromFields);
-      lngInput.addEventListener("input", fromFields);
+      latInput.addEventListener("input", function () { if (mode !== "polygon") fromFields(); });
+      lngInput.addEventListener("input", function () { if (mode !== "polygon") fromFields(); });
       if (radiusInput) radiusInput.addEventListener("input", function () {
         if (!circle) return;
-        syncing = true; circle.setRadius(radius()); syncing = false;
+        circle.setRadius(radius());
+        radiusHandle.setLatLng(handlePos());
       });
 
-      // Buscador de direcciones (Places API New). Si no está habilitado en la key, se oculta.
-      var searchBox = document.querySelector("[data-map-search='" + el.id + "']");
-      if (searchBox && google.maps.places && google.maps.places.PlaceAutocompleteElement) {
-        try {
-          var ac = new google.maps.places.PlaceAutocompleteElement({ includedRegionCodes: ["ec"] });
-          ac.setAttribute("placeholder", "Buscar dirección o lugar");
-          ac.setAttribute("aria-label", "Buscar dirección o lugar de la sede");
-          searchBox.appendChild(ac);
-          var onPlace = function (result) {
-            result.fetchFields({ fields: ["location", "displayName", "formattedAddress"] }).then(function () {
-              if (!result.location) return;
-              goTo(latLng(result.location));
-            });
-          };
-          ac.addEventListener("gmp-select", function (e) { if (e.placePrediction) onPlace(e.placePrediction.toPlace()); });
-          ac.addEventListener("gmp-placeselect", function (e) { if (e.place) onPlace(e.place); });
-          ac.addEventListener("gmp-error", function () { searchBox.hidden = true; });
-        } catch (err) {
-          searchBox.hidden = true;
-          if (window.console) console.warn("Places no disponible", err);
-        }
-      } else if (searchBox) {
-        searchBox.hidden = true;
+      if (has) {
+        place(start);
+        if (mode !== "polygon") map.fitBounds(circle.getBounds(), { padding: [48, 48] });
       }
-
       setMode(mode);
-
-      var locate = document.querySelector("[data-map-locate='" + el.id + "']");
-      if (locate) {
-        if (!("geolocation" in navigator)) { locate.hidden = true; return; }
-        locate.addEventListener("click", function () {
-          locate.disabled = true;
-          locate.setAttribute("aria-busy", "true");
-          navigator.geolocation.getCurrentPosition(function (p) {
-            locate.disabled = false;
-            locate.removeAttribute("aria-busy");
-            goTo({ lat: p.coords.latitude, lng: p.coords.longitude });
-          }, function () {
-            locate.disabled = false;
-            locate.removeAttribute("aria-busy");
-            alert("No se pudo obtener tu ubicación. Revisa el permiso de ubicación del navegador.");
-          }, { enableHighAccuracy: true, timeout: 10000 });
-        });
-      }
+      initSearch(el, cfg, goTo);
+      initLocate(el, goTo);
     }
 
-    window.AdminMaps = {
-      instances: instances,
-      boot: function () {
-        ready(function () {
-          booted = true;
-          mapElements().forEach(function (el) {
-            if (el.classList.contains("map-off")) return;
-            try {
-              var cfg = JSON.parse(el.getAttribute("data-map-config"));
-              if (el.getAttribute("data-map") === "site-picker") initSitePicker(el, cfg);
-              else initView(el, cfg);
-            } catch (err) {
-              showMessage(el, "No se pudo mostrar el mapa.");
-              if (window.console) console.error(err);
-            }
-          });
-        });
+    // Buscador de direcciones con Nominatim (OpenStreetMap). Una búsqueda por clic o Enter, sin autocompletar,
+    // como pide su política de uso.
+    function initSearch(el, cfg, goTo) {
+      var box = document.querySelector("[data-map-search='" + el.id + "']");
+      if (!box || !window.fetch) { if (box) box.hidden = true; return; }
+      var input = box.querySelector("input");
+      var button = box.querySelector("button");
+      var list = box.querySelector("[data-map-results]");
+      var status = box.querySelector("[data-map-search-status]");
+
+      function setStatus(text) { status.textContent = text; status.hidden = !text; }
+
+      function search() {
+        var q = input.value.trim();
+        list.textContent = "";
+        if (q.length < 3) { setStatus("Escribe al menos 3 caracteres."); return; }
+        button.disabled = true;
+        button.setAttribute("aria-busy", "true");
+        setStatus("Buscando…");
+        var url = cfg.geocoder_url + "?format=jsonv2&limit=5&countrycodes=ec&accept-language=es&q=" + encodeURIComponent(q);
+        fetch(url, { headers: { Accept: "application/json" } })
+          .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+          .then(function (results) {
+            if (!results.length) { setStatus("Sin resultados. Prueba con calle y ciudad, o haz clic en el mapa."); return; }
+            setStatus("");
+            results.forEach(function (r) {
+              var li = document.createElement("li");
+              var b = document.createElement("button");
+              b.type = "button";
+              b.className = "map-result";
+              b.textContent = r.display_name;
+              b.addEventListener("click", function () {
+                goTo(L.latLng(parseFloat(r.lat), parseFloat(r.lon)));
+                list.textContent = "";
+                input.value = r.display_name;
+              });
+              li.appendChild(b);
+              list.appendChild(li);
+            });
+            list.querySelector("button").focus();
+          })
+          .catch(function () { setStatus("No se pudo buscar ahora. Intenta de nuevo o haz clic en el mapa."); })
+          .then(function () { button.disabled = false; button.removeAttribute("aria-busy"); });
       }
-    };
+      button.addEventListener("click", search);
+      // Enter busca en lugar de enviar el formulario de la sede.
+      input.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") { e.preventDefault(); search(); }
+      });
+    }
+
+    function initLocate(el, goTo) {
+      var locate = document.querySelector("[data-map-locate='" + el.id + "']");
+      if (!locate) return;
+      if (!("geolocation" in navigator)) { locate.hidden = true; return; }
+      locate.addEventListener("click", function () {
+        locate.disabled = true;
+        locate.setAttribute("aria-busy", "true");
+        navigator.geolocation.getCurrentPosition(function (p) {
+          locate.disabled = false;
+          locate.removeAttribute("aria-busy");
+          goTo(L.latLng(p.coords.latitude, p.coords.longitude));
+        }, function () {
+          locate.disabled = false;
+          locate.removeAttribute("aria-busy");
+          alert("No se pudo obtener tu ubicación. Revisa el permiso de ubicación del navegador.");
+        }, { enableHighAccuracy: true, timeout: 10000 });
+      });
+    }
+
+    window.AdminMaps = { instances: instances };
+
+    // Los scripts `defer` de Leaflet ya corrieron cuando se dispara DOMContentLoaded.
+    ready(function () {
+      mapElements().forEach(function (el) {
+        if (!window.L) { showMessage(el, "No se pudo cargar el mapa. Revisa tu conexión y recarga la página."); return; }
+        try {
+          var cfg = JSON.parse(el.getAttribute("data-map-config"));
+          if (el.getAttribute("data-map") === "site-picker") initSitePicker(el, cfg);
+          else initView(el, cfg);
+        } catch (err) {
+          showMessage(el, "No se pudo mostrar el mapa.");
+          if (window.console) console.error(err);
+        }
+      });
+    });
   })();
 </script>
-<script defer src="<%= markerclusterer_url %>" integrity="<%= MapsHelper::MARKERCLUSTERER_SRI %>" crossorigin="anonymous"></script>
-<script async src="<%= google_maps_script_url %>"></script>

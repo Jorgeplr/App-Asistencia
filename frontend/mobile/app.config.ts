@@ -6,15 +6,6 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
  */
 const IS_PRODUCTION = process.env.APP_ENV === 'production';
 
-/**
- * Key de Google Maps SDK para Android (frontend/mobile/.env, nunca en git). Termina dentro del APK:
- * en Google Cloud restríngela a "Apps de Android" (paquete + SHA-1) y solo a Maps SDK for Android.
- */
-const GOOGLE_MAPS_API_KEY = process.env.GOOGLE_MAPS_API_KEY ?? '';
-if (!GOOGLE_MAPS_API_KEY) {
-  console.warn('⚠ GOOGLE_MAPS_API_KEY vacía: el mapa de la geocerca se verá en blanco en Android.');
-}
-
 const CAMERA_PERMISSION =
   'Asistencia usa la cámara frontal para verificar tu identidad con tu rostro al marcar entrada y salida.';
 const LOCATION_PERMISSION =
@@ -78,8 +69,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       { faceIDPermission: 'Usamos Face ID para confirmar tu identidad al marcar asistencia.' },
     ],
     'expo-sqlite',
-    // Mapa de la geocerca en la pantalla de marcar (Google Maps en Android, Apple Maps en iOS).
-    ['react-native-maps', { androidGoogleMapsApiKey: GOOGLE_MAPS_API_KEY }],
+    // Mapa de la geocerca en la pantalla de marcar: MapLibre + teselas de OpenStreetMap (sin API key).
+    '@maplibre/maplibre-react-native',
     [
       'expo-build-properties',
       {

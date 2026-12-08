@@ -33,7 +33,7 @@
   <section class="map-card" data-map-scope aria-labelledby="day-map-title">
     <div class="map-card-head">
       <h3 id="day-map-title"><%= icon("map", size: 18) %>Sedes y marcaciones de hoy</h3>
-      <% if maps_enabled? && @map_records.any? %>
+      <% if @map_records.any? %>
         <div class="map-filters" role="group" aria-label="Mostrar u ocultar marcaciones por estado">
           <% status_counts_for(@map_records).each do |status, count| %>
             <button type="button" class="chip" data-map-filter="<%= status %>" aria-pressed="true">
@@ -43,9 +43,7 @@
           <% end %>
         </div>
       <% end %>
-      <% if maps_enabled? %>
-        <button type="button" class="btn ghost" data-map-fit><%= icon("maximize", size: 16) %><span>Ver todo</span></button>
-      <% end %>
+      <button type="button" class="btn ghost" data-map-fit><%= icon("maximize", size: 16) %><span>Ver todo</span></button>
     </div>
     <%= map_tag("overview", overview_map_config(@sites.map { |row| row[:site] }, @map_records), height: 460,
                 label: "Mapa de las sedes y las marcaciones de hoy") %>
