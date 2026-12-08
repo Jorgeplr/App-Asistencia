@@ -17,6 +17,16 @@ module TestFactories
   FACE_URL = "http://face-service.test:8000/analyze".freeze
   PASSWORD = "Empleado123!".freeze
   DIMS = 128
+  ORIGIN = [-2.170998, -79.922359].freeze
+  M_PER_DEG = 6_371_008.8 * Math::PI / 180
+
+  # [lat, lng] a `x` metros al este y `y` metros al norte de `origin`.
+  def offset_m(x, y, origin: ORIGIN)
+    [origin[0] + y / M_PER_DEG, origin[1] + x / (M_PER_DEG * Math.cos(origin[0] * Math::PI / 180))]
+  end
+
+  def square_polygon = [[0, 0], [200, 0], [200, 200], [0, 200]].map { |x, y| offset_m(x, y) }
+  def l_polygon = [[0, 0], [200, 0], [200, 100], [100, 100], [100, 200], [0, 200]].map { |x, y| offset_m(x, y) }
 
   def create_site(**attrs)
     Site.create!({
