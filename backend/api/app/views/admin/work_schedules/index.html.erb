@@ -1,0 +1,25 @@
+<h1 class="with-lead">Horarios</h1>
+<p class="lead">Define la entrada, el almuerzo y la salida de cada día. Las marcaciones de los empleados con horario muestran atrasos, salidas anticipadas y almuerzos excedidos.</p>
+
+<p><%= link_to new_admin_work_schedule_path, class: "btn ok" do %><%= icon("calendar-clock", size: 18) %><span>Nuevo horario</span><% end %></p>
+
+<% if @schedules.any? %>
+  <table>
+    <tr><th>Nombre</th><th>Días y horas</th><th>Tolerancia</th><th>Empleados</th><th></th></tr>
+    <% @schedules.each do |schedule| %>
+      <tr>
+        <td><strong><%= schedule.name %></strong></td>
+        <td><%= schedule.summary %></td>
+        <td><%= schedule.tolerance_min %> min</td>
+        <td><%= @staff.fetch(schedule.id, 0) %></td>
+        <td>
+          <%= link_to "Editar", edit_admin_work_schedule_path(schedule) %>
+          <%= button_to "Borrar", admin_work_schedule_path(schedule), method: :delete, class: "btn ghost",
+                        form: { class: "inline", onsubmit: "return confirm('¿Eliminar el horario?')" } %>
+        </td>
+      </tr>
+    <% end %>
+  </table>
+<% else %>
+  <div class="empty">Aún no hay horarios. Crea uno y asígnalo a los empleados desde su ficha.</div>
+<% end %>

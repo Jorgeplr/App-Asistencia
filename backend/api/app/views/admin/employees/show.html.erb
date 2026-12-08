@@ -29,6 +29,8 @@
     <dt>Correo</dt><dd><%= @employee.email %></dd>
     <dt>Cédula</dt><dd><%= @employee.document_id.presence || "—" %></dd>
     <dt>Sede</dt><dd><%= @employee.site.name %></dd>
+    <dt>Horario</dt>
+    <dd><% if @employee.work_schedule %><%= link_to @employee.work_schedule.name, edit_admin_work_schedule_path(@employee.work_schedule) %> <span class="muted"><%= @employee.work_schedule.summary %></span><% else %><span class="muted">Sin horario</span><% end %></dd>
     <dt>Activo</dt><dd><%= yes_no(@employee.active) %></dd>
     <% if face_mode? %>
       <dt>Rostro</dt><dd><%= face_status_tag(@employee.face_status) %></dd>

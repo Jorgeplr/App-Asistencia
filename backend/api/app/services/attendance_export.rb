@@ -2,13 +2,19 @@
 module AttendanceExport
   HEADERS = [
     "ID", "Código", "Empleado", "Sede", "Tipo", "Estado", "Motivo",
-    "Capturada", "Recibida", "Latitud", "Longitud", "Precisión (m)", "Distancia (m)",
+    "Capturada", "Hora programada", "Puntualidad", "Minutos", "Recibida", "Latitud", "Longitud", "Precisión (m)", "Distancia (m)",
     "Dentro de geocerca", "Verificación", "Huella confirmada", "Similitud", "Spoof", "Offline", "Ubicación simulada",
     "Revisado por", "Revisado el"
   ].freeze
 
   VERIFICATION_LABELS = { "fingerprint" => "Huella", "face" => "Rostro" }.freeze
-  KIND_LABELS = { "check_in" => "Entrada", "check_out" => "Salida" }.freeze
+  KIND_LABELS = {
+    "check_in" => "Entrada", "lunch_out" => "Salida a almuerzo", "lunch_in" => "Regreso de almuerzo", "check_out" => "Salida"
+  }.freeze
+  PUNCTUALITY_LABELS = {
+    "on_time" => "A tiempo", "late" => "Atraso", "early_leave" => "Salida anticipada",
+    "lunch_exceeded" => "Almuerzo excedido", "unscheduled" => "Fuera de horario"
+  }.freeze
   STATUS_LABELS = {
     "pending" => "Pendiente", "verified" => "Verificada", "rejected" => "Rechazada", "flagged" => "Observada"
   }.freeze
@@ -26,6 +32,9 @@ module AttendanceExport
       STATUS_LABELS.fetch(record.status, record.status),
       record.rejection_reason,
       format_time(record.captured_at, tz),
+      format_time(record.scheduled_at, tz),
+      PUNCTUALITY_LABELS[record.punctuality],
+      record.punctuality_min,
       format_time(record.received_at, tz),
       record.latitude&.to_f,
       record.longitude&.to_f,

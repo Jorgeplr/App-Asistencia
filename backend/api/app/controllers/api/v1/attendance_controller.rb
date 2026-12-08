@@ -82,6 +82,7 @@ module Api
           status: "pending"
         )
         record.photo.attach(params[:photo]) if method == "face"
+        PunctualityEvaluator.new(record).call
         record
       end
 

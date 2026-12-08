@@ -88,6 +88,33 @@ module AdminHelper
     site.polygon_shape? ? "Polígono de #{site.polygon&.size.to_i} puntos" : "Círculo de #{site.radius_m} m"
   end
 
+  PUNCTUALITY_LABELS = AttendanceExport::PUNCTUALITY_LABELS
+  PUNCTUALITY_ICONS = {
+    "on_time" => "check", "late" => "clock", "early_leave" => "log-out", "lunch_exceeded" => "utensils", "unscheduled" => "calendar-clock"
+  }.freeze
+
+  # "Atraso 12 min", "A tiempo"… con icono; "—" si el empleado no tenía horario.
+  def punctuality_tag(record)
+    return tag.span("—", class: "muted") if record.punctuality.blank?
+
+    label = PUNCTUALITY_LABELS.fetch(record.punctuality, record.punctuality)
+    label = "#{label} #{record.punctuality_min} min" if record.punctuality_min.to_i.positive?
+    tag.span(safe_join([icon(PUNCTUALITY_ICONS.fetch(record.punctuality, "clock"), size: 14), label]),
+             class: "tag #{record.punctuality}", title: punctuality_title(record))
+  end
+
+  def punctuality_title(record)
+    record.scheduled_at ? "Programado: #{local_time(record.scheduled_at, record.time_zone, format: '%H:%M')}" : nil
+  end
+
+  # 125 -> "2 h 05 min"
+  def duration_label(minutes)
+    return "—" if minutes.nil?
+
+    hours, mins = minutes.to_i.divmod(60)
+    hours.positive? ? format("%d h %02d min", hours, mins) : "#{mins} min"
+  end
+
   def status_tag(status)
     tag.span(STATUS_LABELS.fetch(status.to_s, status.to_s), class: "tag #{status}")
   end

@@ -7,6 +7,7 @@ es:
       device: "Dispositivo"
       face_template: "Plantilla facial"
       attendance_record: "Marcación"
+      work_schedule: "Horario"
     attributes:
       employee:
         code: "Código"
@@ -18,6 +19,10 @@ es:
         site: "Sede"
         active: "Activo"
         face_status: "Estado facial"
+        work_schedule: "Horario"
+      work_schedule:
+        name: "Nombre"
+        tolerance_min: "Tolerancia"
       site:
         name: "Nombre"
         latitude: "Latitud"

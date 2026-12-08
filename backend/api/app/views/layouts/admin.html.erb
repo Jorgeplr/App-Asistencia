@@ -360,6 +360,38 @@
       .geo-stats dd.bad { color: var(--danger); }
 
       /* Buscador de direcciones (Nominatim) dentro del formulario de sede */
+      /* ---------- Horarios ---------- */
+      .schedule-days { display: grid; gap: 12px; }
+      .schedule-grid { display: grid; gap: 6px; }
+      .schedule-row { display: grid; grid-template-columns: minmax(170px, 1.4fr) repeat(4, minmax(110px, 1fr)); gap: 12px; align-items: center;
+                      padding: 8px 10px; border-radius: var(--r-md); }
+      .schedule-row:not(.schedule-head):nth-child(even) { background: var(--surface-muted); }
+      .schedule-head { padding-block: 0; color: var(--text-muted); font: 600 12px var(--font-heading); text-transform: uppercase; letter-spacing: .04em; }
+      .schedule-row input[type=time] { width: 100%; }
+      .schedule-row input[type=time]:disabled { opacity: .45; }
+      .day-switch { padding: 0; }
+      .day-switch [data-day-off][hidden] { display: none; }
+      @media (max-width: 760px) {
+        .schedule-head { display: none; }
+        .schedule-row { grid-template-columns: 1fr 1fr; }
+        .schedule-row .day-switch { grid-column: 1 / -1; }
+        .schedule-row [data-label]::before { content: attr(data-label); display: block; font-size: 12px; color: var(--text-muted); margin-bottom: 2px; }
+      }
+
+      /* Puntualidad (marcaciones y reporte de horas): siempre icono/texto + color */
+      .tag.on_time { background: var(--success-soft); color: var(--success); }
+      .tag.late, .tag.lunch_exceeded { background: var(--warning-soft); color: var(--warning); }
+      .tag.early_leave, .tag.absent { background: var(--danger-soft); color: var(--danger); }
+      .tag.unscheduled, .tag.incomplete, .tag.day_off { background: var(--neutral-soft); color: var(--neutral); }
+      .tag.complete { background: var(--success-soft); color: var(--success); }
+      .tag.in_progress { background: var(--primary-soft); color: var(--primary-pressed); }
+
+      /* Reporte de horas */
+      .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+      .timesheet-summary { margin-bottom: 24px; }
+      td.time-cell { font-variant-numeric: tabular-nums; white-space: nowrap; }
+      td.time-cell .muted { font-size: 12px; display: block; }
+
       .visually-hidden { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
       .map-search { padding: 12px 16px; border-bottom: 1px solid var(--border); display: grid; gap: 8px; }
       .map-search-row { display: flex; gap: 8px; }
@@ -409,6 +441,8 @@
           <%= nav_link "Marcaciones", admin_attendance_records_path, "clock", controllers: "attendance_records" %>
           <%= nav_link "Empleados", admin_employees_path, "users", controllers: "employees" %>
           <%= nav_link "Sedes", admin_sites_path, "building", controllers: "sites" %>
+          <%= nav_link "Horarios", admin_work_schedules_path, "calendar-clock", controllers: "work_schedules" %>
+          <%= nav_link "Horas", admin_timesheets_path, "sheet", controllers: "timesheets" %>
         </nav>
         <div class="user">
           <span class="avatar" aria-hidden="true"><%= current_admin.email.first.upcase %></span>

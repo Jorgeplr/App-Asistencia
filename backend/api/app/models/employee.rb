@@ -2,6 +2,7 @@ class Employee < ApplicationRecord
   has_secure_password
 
   belongs_to :site
+  belongs_to :work_schedule, optional: true
   has_many :devices, dependent: :destroy
   has_many :refresh_tokens, dependent: :delete_all
   has_many :face_templates, dependent: :destroy
@@ -46,13 +47,30 @@ class Employee < ApplicationRecord
     attendance_records.order(captured_at: :desc, id: :desc).first
   end
 
-  # Siguiente marcación sugerida: si la última válida de hoy (zona de la sede) fue
-  # entrada, toca salida; en cualquier otro caso, entrada.
+  # Día del horario que toca hoy (zona de la sede); nil si no tiene horario o es día libre.
+  def schedule_day_on(date = today)
+    work_schedule&.day_for(date.wday)
+  end
+
+  def today
+    Time.current.in_time_zone(site.time_zone).to_date
+  end
+
+  # Marcas válidas (no rechazadas) del día local `date`, de la más antigua a la más reciente.
+  def attendance_on(date)
+    tz = site.time_zone
+    range = tz.local(date.year, date.month, date.day).all_day
+    attendance_records.where(captured_at: range).where.not(status: "rejected").order(:captured_at, :id)
+  end
+
+  def lunch_done_today?
+    attendance_on(today).exists?(kind: "lunch_out")
+  end
+
+  # Siguiente marcación sugerida según la última válida de hoy y el almuerzo del horario (AttendanceSequence).
   def next_kind
-    today = Time.current.in_time_zone(site.time_zone).all_day
-    last = attendance_records.where(captured_at: today).where.not(status: "rejected")
-                             .order(captured_at: :desc, id: :desc).first
-    last&.check_in? ? "check_out" : "check_in"
+    last = attendance_on(today).last
+    AttendanceSequence.next_kind(last&.kind, lunch_pending: !!schedule_day_on(today)&.lunch? && !lunch_done_today?)
   end
 
   # Revoca el dispositivo activo y sus refresh tokens (RRHH lo usa cuando el empleado cambia de teléfono).

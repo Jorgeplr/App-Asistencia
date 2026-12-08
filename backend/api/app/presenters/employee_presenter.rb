@@ -28,7 +28,19 @@ class EmployeePresenter
         timezone: site.timezone
       },
       last_attendance: last && AttendanceRecordPresenter.new(last).as_json,
-      next_kind: @employee.next_kind
+      next_kind: @employee.next_kind,
+      schedule: schedule_json,
+      lunch_done_today: @employee.lunch_done_today?
     }
+  end
+
+  private
+
+  # Horario asignado y lo que toca hoy (null si hoy es libre).
+  def schedule_json
+    schedule = @employee.work_schedule
+    return nil unless schedule
+
+    { name: schedule.name, tolerance_min: schedule.tolerance_min, today: @employee.schedule_day_on&.as_api_json }
   end
 end

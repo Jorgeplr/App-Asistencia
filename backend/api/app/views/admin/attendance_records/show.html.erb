@@ -61,6 +61,11 @@
     <dt>Tipo</dt><dd><%= kind_label(@record.kind) %></dd>
     <dt>Motivo</dt><dd><%= reason_label(@record.rejection_reason) %> <span class="muted"><%= @record.rejection_reason %></span></dd>
     <dt>Capturada</dt><dd><%= local_time(@record.captured_at, tz, format: "%d/%m/%Y %H:%M:%S") %></dd>
+    <dt>Puntualidad</dt>
+    <dd>
+      <%= punctuality_tag(@record) %>
+      <% if @record.scheduled_at %><span class="muted">programado <%= local_time(@record.scheduled_at, tz, format: "%H:%M") %></span><% end %>
+    </dd>
     <dt>Recibida</dt><dd><%= local_time(@record.received_at, tz, format: "%d/%m/%Y %H:%M:%S") %></dd>
     <dt>Offline</dt><dd><%= yes_no(@record.offline) %></dd>
     <dt>Ubicación</dt>

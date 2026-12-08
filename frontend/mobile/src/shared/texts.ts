@@ -1,12 +1,51 @@
 // Textos en español asociados a códigos del contrato.
 
 import { ApiError } from '@/shared/api/client';
-import type { AttendanceKind, AttendanceStatus, RejectionReason } from '@/shared/api/types';
+import type { AttendanceKind, AttendanceRecord, AttendanceStatus, Punctuality, RejectionReason, ScheduleDay } from '@/shared/api/types';
 
 export const KIND_LABEL: Record<AttendanceKind, string> = {
   check_in: 'Entrada',
+  lunch_out: 'Salida a almuerzo',
+  lunch_in: 'Regreso de almuerzo',
   check_out: 'Salida',
 };
+
+/** Texto del botón principal. */
+export const KIND_ACTION: Record<AttendanceKind, string> = {
+  check_in: 'Marcar entrada',
+  lunch_out: 'Salir a almorzar',
+  lunch_in: 'Regresar del almuerzo',
+  check_out: 'Marcar salida',
+};
+
+/** Título al registrar con éxito (con el género correcto de cada tipo). */
+export const KIND_DONE: Record<AttendanceKind, string> = {
+  check_in: '¡Entrada registrada!',
+  lunch_out: '¡Salida a almuerzo registrada!',
+  lunch_in: '¡Regreso de almuerzo registrado!',
+  check_out: '¡Salida registrada!',
+};
+
+export const PUNCTUALITY_LABEL: Record<Punctuality, string> = {
+  on_time: 'A tiempo',
+  late: 'Atraso',
+  early_leave: 'Salida anticipada',
+  lunch_exceeded: 'Almuerzo excedido',
+  unscheduled: 'Fuera de horario',
+};
+
+/** "Atraso 12 min", "A tiempo"; null si el empleado no tiene horario o el servidor no lo informa. */
+export function punctualityText(record: Pick<AttendanceRecord, 'punctuality' | 'punctuality_min'>): string | null {
+  if (!record.punctuality) return null;
+  const label = PUNCTUALITY_LABEL[record.punctuality];
+  return record.punctuality_min && record.punctuality_min > 0 ? `${label} ${record.punctuality_min} min` : label;
+}
+
+/** "08:00–17:00 · Almuerzo 13:00–14:00" */
+export function scheduleDayText(day: ScheduleDay): string {
+  const base = `${day.start}–${day.end}`;
+  return day.lunch_start && day.lunch_end ? `${base} · Almuerzo ${day.lunch_start}–${day.lunch_end}` : base;
+}
 
 export const STATUS_LABEL: Record<AttendanceStatus, string> = {
   pending: 'En revisión',

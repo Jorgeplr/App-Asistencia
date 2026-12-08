@@ -1,0 +1,98 @@
+<%# Horario: nombre, tolerancia y los 7 días (lunes primero). Un día sin marcar es libre. %>
+<%= form_with model: [:admin, schedule], scope: :work_schedule, class: "stack wide", data: { schedule_form: true } do |f| %>
+  <% if schedule.errors.any? %>
+    <div class="errors error-summary" role="alert" tabindex="-1" data-error-summary>
+      <strong><%= icon("alert-circle", size: 18) %>Revisa el horario antes de guardar</strong>
+      <ul><% schedule.errors.full_messages.each do |message| %><li><%= message %></li><% end %></ul>
+    </div>
+  <% end %>
+
+  <div class="grid-2">
+    <div class="field">
+      <%= f.label :name do %>Nombre <%= required_mark %><% end %>
+      <%= f.text_field :name, required: true, maxlength: 80, placeholder: "Oficina L-V", autocomplete: "off" %>
+    </div>
+    <div class="field">
+      <%= f.label :tolerance_min, "Tolerancia (minutos)" %>
+      <%= f.number_field :tolerance_min, min: 0, max: 120, step: 1, required: true, "aria-describedby": "tolerance_hint" %>
+      <p class="hint" id="tolerance_hint">Minutos de gracia para la entrada y el regreso del almuerzo antes de contar atraso.</p>
+    </div>
+  </div>
+
+  <fieldset class="form-section schedule-days">
+    <legend>Días y horas</legend>
+    <p class="section-hint">Desmarca los días libres. El almuerzo es opcional: si lo dejas vacío, ese día no se marca almuerzo.</p>
+    <div class="schedule-grid" role="table" aria-label="Horario por día">
+      <div class="schedule-row schedule-head" role="row">
+        <span role="columnheader">Día</span><span role="columnheader">Entrada</span><span role="columnheader">Salida</span>
+        <span role="columnheader">Almuerzo desde</span><span role="columnheader">Almuerzo hasta</span>
+      </div>
+      <% WorkSchedule::WEEK_ORDER.each do |wday| %>
+        <% day = schedule.day_for(wday) %>
+        <% enabled = day.present? && !day.marked_for_destruction? %>
+        <% base = "work_schedule[days][#{wday}]" %>
+        <div class="schedule-row" role="row" data-day="<%= wday %>">
+          <label class="switch day-switch" role="cell">
+            <%= hidden_field_tag "#{base}[enabled]", "0", id: nil %>
+            <%= check_box_tag "#{base}[enabled]", "1", enabled, id: "day_#{wday}_enabled", role: "switch", data: { day_toggle: true } %>
+            <span class="switch-track" aria-hidden="true"></span>
+            <span class="switch-text"><strong><%= WorkSchedule::DAY_NAMES[wday] %></strong><span class="hint" data-day-off <%= "hidden" if enabled %>>Libre</span></span>
+          </label>
+          <% { start: "Entrada", end: "Salida", lunch_start: "Almuerzo desde", lunch_end: "Almuerzo hasta" }.each do |field, label| %>
+            <span role="cell" data-label="<%= label %>">
+              <%= time_field_tag "#{base}[#{field}]", day&.public_send(field), step: 60, disabled: !enabled,
+                                 id: "day_#{wday}_#{field}", "aria-label": "#{label} del #{WorkSchedule::DAY_NAMES[wday].downcase}",
+                                 required: enabled && %i[start end].include?(field), data: { field: field } %>
+            </span>
+          <% end %>
+        </div>
+      <% end %>
+    </div>
+    <button type="button" class="btn ghost" data-copy-monday><%= icon("copy", size: 16) %><span>Copiar el lunes a martes–viernes</span></button>
+  </fieldset>
+
+  <div class="form-actions">
+    <%= link_to "Cancelar", admin_work_schedules_path, class: "btn ghost lg" %>
+    <%= f.button type: "submit", class: "btn lg" do %><%= icon("check", size: 18) %><span>Guardar horario</span><% end %>
+  </div>
+<% end %>
+
+<script>
+  (function () {
+    "use strict";
+    var form = document.querySelector("[data-schedule-form]");
+    if (!form) return;
+    function row(wday) { return form.querySelector(".schedule-row[data-day='" + wday + "']"); }
+    function setEnabled(r, on) {
+      r.querySelector("[data-day-toggle]").checked = on;
+      r.querySelectorAll("input[type=time]").forEach(function (input) {
+        input.disabled = !on;
+        input.required = on && (input.dataset.field === "start" || input.dataset.field === "end");
+      });
+      r.querySelector("[data-day-off]").hidden = on;
+    }
+    form.querySelectorAll("[data-day-toggle]").forEach(function (toggle) {
+      toggle.addEventListener("change", function () {
+        var r = toggle.closest(".schedule-row");
+        setEnabled(r, toggle.checked);
+        if (toggle.checked) {
+          var start = r.querySelector("[data-field=start]");
+          if (!start.value) start.focus();
+        }
+      });
+    });
+    form.querySelector("[data-copy-monday]").addEventListener("click", function () {
+      var monday = row(1);
+      var values = {};
+      monday.querySelectorAll("input[type=time]").forEach(function (i) { values[i.dataset.field] = i.value; });
+      var on = monday.querySelector("[data-day-toggle]").checked;
+      [2, 3, 4, 5].forEach(function (wday) {
+        var r = row(wday);
+        setEnabled(r, on);
+        r.querySelectorAll("input[type=time]").forEach(function (i) { i.value = values[i.dataset.field] || ""; });
+      });
+    });
+    var summary = form.querySelector("[data-error-summary]");
+    if (summary) summary.focus();
+  })();
+</script>

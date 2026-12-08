@@ -29,6 +29,7 @@ import { BiometricStep } from '../components/mark/BiometricStep';
 import { LivenessStep } from '../components/mark/LivenessStep';
 import { ResultView, type Outcome } from '../components/mark/ResultView';
 import { Stage, Waiting } from '../components/mark/Stage';
+import { isAttendanceKind } from '../kinds';
 
 type Phase =
   | { name: 'permission' }
@@ -42,7 +43,7 @@ type Phase =
   | { name: 'result'; outcome: Outcome };
 
 function parseKind(v: unknown): AttendanceKind | null {
-  return v === 'check_in' || v === 'check_out' ? v : null;
+  return isAttendanceKind(v) ? v : null;
 }
 
 export default function MarkScreen() {

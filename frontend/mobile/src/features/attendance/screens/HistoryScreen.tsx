@@ -9,7 +9,7 @@ import { AppText, type TextTone } from '@/shared/ui/components/AppText';
 import { Button } from '@/shared/ui/components/Button';
 import { Notice } from '@/shared/ui/components/Card';
 import { EmptyState } from '@/shared/ui/components/EmptyState';
-import { Icon, type IconName } from '@/shared/ui/components/Icon';
+import { Icon } from '@/shared/ui/components/Icon';
 import { IconTile } from '@/shared/ui/components/IconTile';
 import { ScreenHeader } from '@/shared/ui/components/ScreenHeader';
 import { STATUS_VISUAL, StatusChip, type ChipStatus } from '@/shared/ui/components/StatusChip';
@@ -20,18 +20,15 @@ import {
   formatDateTime,
   formatTime,
   KIND_LABEL,
+  punctualityText,
   rejectionText,
   storedErrorText,
   ymd,
 } from '@/shared/texts';
+import { KIND_ICON } from '../kinds';
 import { colors, radius, spacing, type Tone } from '@/shared/ui/theme';
 
 const HISTORY_DAYS = 31;
-
-const KIND_ICON: Record<AttendanceKind, IconName> = {
-  check_in: 'log-in-outline',
-  check_out: 'log-out-outline',
-};
 
 const TONE_TEXT: Record<Tone, TextTone> = {
   primary: 'primary',
@@ -47,6 +44,8 @@ interface Row {
   captured_at: string;
   chip: ChipStatus;
   detail: string | null;
+  /** "Atraso 12 min", "A tiempo"… si el empleado tiene horario. */
+  punctuality: string | null;
   offline: boolean;
   localUuid: string | null;
 }
@@ -66,6 +65,7 @@ function fromRecord(r: AttendanceRecord): Row {
     captured_at: r.captured_at,
     chip: r.status,
     detail: rejectionText(r.rejection_reason),
+    punctuality: punctualityText(r),
     offline: r.offline,
     localUuid: null,
   };
@@ -101,6 +101,7 @@ export default function HistoryScreen() {
             : i.attempts > 0
               ? `Se reintentará automáticamente (${i.attempts} ${i.attempts === 1 ? 'intento' : 'intentos'}).`
               : 'Se enviará cuando haya conexión.',
+        punctuality: null,
         offline: true,
         localUuid: i.client_uuid,
       }));
@@ -201,7 +202,7 @@ export default function HistoryScreen() {
                 accessible
                 accessibilityLabel={`${KIND_LABEL[item.kind]}, ${when}${
                   item.offline ? ', sin conexión' : ''
-                }. Estado: ${visual.label}.${item.detail ? ` ${item.detail}` : ''}`}
+                }${item.punctuality ? `, ${item.punctuality}` : ''}. Estado: ${visual.label}.${item.detail ? ` ${item.detail}` : ''}`}
               >
                 <IconTile
                   name={KIND_ICON[item.kind]}
@@ -213,6 +214,7 @@ export default function HistoryScreen() {
                   <AppText variant="caption" tone="muted" style={styles.time}>
                     {when}
                     {item.offline ? ' · sin conexión' : ''}
+                    {item.punctuality ? ` · ${item.punctuality}` : ''}
                   </AppText>
                 </View>
                 <StatusChip status={item.chip} />

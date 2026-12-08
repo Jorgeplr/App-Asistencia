@@ -1,0 +1,4 @@
+<nav class="crumbs" aria-label="Ruta"><%= link_to "Horarios", admin_work_schedules_path %><span aria-hidden="true">/</span><span aria-current="page">Editar</span></nav>
+<h1 class="with-lead">Editar <%= @schedule.name %></h1>
+<p class="lead">Los cambios aplican desde la próxima marcación; las marcaciones ya registradas conservan su cálculo.</p>
+<%= render "form", schedule: @schedule %>

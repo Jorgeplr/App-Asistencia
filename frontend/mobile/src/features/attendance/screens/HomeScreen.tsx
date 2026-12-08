@@ -4,27 +4,31 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import type { AttendanceKind } from '@/shared/api/types';
 import { useAuthStore, useMe } from '@/features/auth';
 import { AppText, type TextTone } from '@/shared/ui/components/AppText';
 import { Avatar } from '@/shared/ui/components/Avatar';
 import { Button } from '@/shared/ui/components/Button';
 import { Card, Notice } from '@/shared/ui/components/Card';
-import { Icon, type IconName } from '@/shared/ui/components/Icon';
+import { Icon } from '@/shared/ui/components/Icon';
 import { IconTile } from '@/shared/ui/components/IconTile';
 import { InfoRow } from '@/shared/ui/components/InfoRow';
 import { enterUp } from '@/shared/ui/components/motion';
 import { Screen } from '@/shared/ui/components/Screen';
 import { STATUS_VISUAL, StatusChip } from '@/shared/ui/components/StatusChip';
+import { KIND_ICON, KINDS } from '../kinds';
 import { effectiveNextKind } from '../offline/nextKind';
 import { useQueueStore } from '../offline/store';
-import { formatDateTime, formatLongDate, greeting, KIND_LABEL, rejectionText } from '@/shared/texts';
+import {
+  formatDateTime,
+  formatLongDate,
+  greeting,
+  KIND_ACTION,
+  KIND_LABEL,
+  punctualityText,
+  rejectionText,
+  scheduleDayText,
+} from '@/shared/texts';
 import { colors, elevation, radius, spacing, type Tone } from '@/shared/ui/theme';
-
-const KIND_ICON: Record<AttendanceKind, IconName> = {
-  check_in: 'log-in-outline',
-  check_out: 'log-out-outline',
-};
 
 const TONE_TEXT: Record<Tone, TextTone> = {
   primary: 'primary',
@@ -59,13 +63,26 @@ export default function HomeScreen() {
   const queryClient = useQueryClient();
   const { items, queued, failed, syncing, sync } = useQueueStore();
   const now = useMinuteClock();
+  const [showOthers, setShowOthers] = useState(false);
 
   if (!employee) return null;
   const fingerprint = employee.attendance_method === 'fingerprint';
 
   const last = employee.last_attendance;
-  const nextKind = effectiveNextKind(employee.next_kind, last, items);
+  const schedule = employee.schedule ?? null;
+  const today = schedule?.today ?? null;
+  const nextKind = effectiveNextKind(employee.next_kind, last, items, {
+    hasLunchToday: Boolean(today?.lunch_start && today?.lunch_end),
+    lunchDoneToday: Boolean(employee.lunch_done_today),
+  });
+  const otherKinds = KINDS.filter((k) => k !== nextKind);
+
+  function goMark(kind: (typeof KINDS)[number]) {
+    setShowOthers(false);
+    router.push({ pathname: '/mark', params: { kind } });
+  }
   const lastQueued = items.find((i) => i.status === 'queued');
+  const lastPunctuality = last && !lastQueued ? punctualityText(last) : null;
 
   async function onSync() {
     const summary = await sync(true);
@@ -111,15 +128,28 @@ export default function HomeScreen() {
             {employee.site ? employee.site.name : 'Sin sede asignada'}
           </AppText>
         </View>
+
+        {schedule ? (
+          <View
+            style={styles.sitePill}
+            accessible
+            accessibilityLabel={today ? `Horario de hoy: ${scheduleDayText(today)}` : 'Hoy es tu día libre'}
+          >
+            <Icon name="calendar-outline" size="sm" color={colors.onPrimaryMuted} />
+            <AppText variant="label" tone="onPrimary" numberOfLines={2} style={styles.siteText}>
+              {today ? `Hoy ${scheduleDayText(today)}` : 'Hoy es tu día libre'}
+            </AppText>
+          </View>
+        ) : null}
       </Animated.View>
 
       <Animated.View entering={enterUp(1)}>
         <Button
           size="hero"
-          title={nextKind === 'check_in' ? 'Marcar entrada' : 'Marcar salida'}
+          title={KIND_ACTION[nextKind]}
           subtitle={fingerprint ? 'Huella y ubicación' : 'Verificación facial y ubicación'}
-          icon={nextKind === 'check_in' ? 'log-in-outline' : 'log-out-outline'}
-          onPress={() => router.push({ pathname: '/mark', params: { kind: nextKind } })}
+          icon={KIND_ICON[nextKind]}
+          onPress={() => goMark(nextKind)}
           accessibilityHint={
             fingerprint
               ? 'Verifica tu ubicación y pide tu huella para registrar la marcación'
@@ -127,6 +157,20 @@ export default function HomeScreen() {
           }
           style={styles.markBtn}
         />
+        <Button
+          title={showOthers ? 'Ocultar otras marcaciones' : 'Otra marcación'}
+          icon={showOthers ? 'chevron-up-outline' : 'swap-horizontal-outline'}
+          variant="ghost"
+          onPress={() => setShowOthers((v) => !v)}
+          accessibilityHint="Elige otro tipo de marcación, por ejemplo si olvidaste marcar el almuerzo"
+        />
+        {showOthers ? (
+          <View style={styles.others}>
+            {otherKinds.map((k) => (
+              <Button key={k} title={KIND_LABEL[k]} icon={KIND_ICON[k]} variant="secondary" onPress={() => goMark(k)} />
+            ))}
+          </View>
+        ) : null}
       </Animated.View>
 
       {queued > 0 ? (
@@ -176,6 +220,11 @@ export default function HomeScreen() {
                 value={formatDateTime(last.captured_at)}
                 trailing={<StatusChip status={last.status} />}
               />
+              {lastPunctuality ? (
+                <AppText variant="caption" tone={last.punctuality === 'on_time' ? 'success' : 'warning'}>
+                  {lastPunctuality}
+                </AppText>
+              ) : null}
               {reason ? (
                 <AppText variant="caption" tone={TONE_TEXT[STATUS_VISUAL[last.status].tone]}>
                   {reason}
@@ -220,5 +269,6 @@ const styles = StyleSheet.create({
   },
   siteText: { flexShrink: 1 },
   markBtn: { ...elevation.raised },
+  others: { gap: spacing.sm },
   emptyRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, minHeight: 48 },
 });

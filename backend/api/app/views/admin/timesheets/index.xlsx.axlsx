@@ -1,0 +1,14 @@
+wb = xlsx_package.workbook
+header = wb.styles.add_style(b: true, bg_color: "1E293B", fg_color: "FFFFFF")
+wb.add_worksheet(name: "Resumen") do |sheet|
+  sheet.add_row ["Código", "Empleado", "Días trabajados", "Horas trabajadas", "Minutos trabajados", "Atrasos",
+                 "Minutos de atraso", "Almuerzo excedido (min)", "Salida anticipada (min)", "Faltas"], style: header
+  @timesheet.totals.each do |t|
+    sheet.add_row [t.employee.code, t.employee.full_name, t.days_worked, format("%d:%02d", *t.worked_min.divmod(60)), t.worked_min,
+                   t.late_count, t.late_min, t.lunch_exceeded_min, t.early_leave_min, t.absences]
+  end
+end
+wb.add_worksheet(name: "Detalle por día") do |sheet|
+  sheet.add_row TimesheetExport::HEADERS, style: header
+  @timesheet.days.each { |day| sheet.add_row TimesheetExport.row(day) }
+end

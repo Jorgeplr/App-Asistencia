@@ -36,6 +36,8 @@ Rails.application.routes.draw do
     end
 
     resources :sites, except: :show
+    resources :work_schedules, except: :show
+    resources :timesheets, only: :index
 
     resources :attendance_records, only: %i[index show] do
       member { post :approve }

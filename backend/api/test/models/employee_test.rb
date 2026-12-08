@@ -56,6 +56,18 @@ class EmployeeTest < ActiveSupport::TestCase
     assert_equal "check_out", employee.next_kind
   end
 
+  test "next_kind asks for lunch on days that have it" do
+    employee = create_employee(work_schedule: create_schedule)
+    travel_to gye("2026-12-07 09:00") do
+      build_record(employee, kind: "check_in", status: "verified", captured_at: gye("2026-12-07 08:00"))
+      assert_equal "lunch_out", employee.next_kind
+    end
+    travel_to gye("2026-12-12 09:00") do # sábado sin almuerzo
+      build_record(employee, kind: "check_in", status: "verified", captured_at: gye("2026-12-12 08:00"))
+      assert_equal "check_out", employee.next_kind
+    end
+  end
+
   test "reset_face! removes templates and returns to none" do
     employee = approve_face!(create_employee)
     employee.reset_face!

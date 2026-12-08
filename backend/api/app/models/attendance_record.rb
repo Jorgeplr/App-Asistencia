@@ -1,6 +1,7 @@
 class AttendanceRecord < ApplicationRecord
   STATUSES = %w[pending verified rejected flagged].freeze
-  KINDS = %w[check_in check_out].freeze
+  KINDS = %w[check_in lunch_out lunch_in check_out].freeze
+  PUNCTUALITIES = %w[on_time late early_leave lunch_exceeded unscheduled].freeze
   BIOMETRIC_TYPES = %w[fingerprint face iris].freeze
 
   belongs_to :employee
@@ -14,6 +15,7 @@ class AttendanceRecord < ApplicationRecord
 
   validates :client_uuid, presence: true, uniqueness: { scope: :employee_id }, length: { maximum: 64 }
   validates :captured_at, :received_at, presence: true
+  validates :punctuality, inclusion: { in: PUNCTUALITIES }, allow_nil: true
   validates :verification_method, inclusion: { in: AttendanceMethod::METHODS }
   validates :photo, presence: true, on: :create, if: :face_verification?
 
@@ -22,6 +24,10 @@ class AttendanceRecord < ApplicationRecord
 
   def time_zone
     site&.time_zone || Time.zone
+  end
+
+  def local_captured_at
+    captured_at&.in_time_zone(time_zone)
   end
 
   def face_verification?

@@ -4,7 +4,10 @@
 export type AttendanceMethod = 'fingerprint' | 'face';
 
 export type FaceStatus = 'none' | 'pending' | 'approved' | 'rejected';
-export type AttendanceKind = 'check_in' | 'check_out';
+/** Orden del día: entrada → salida a almuerzo → regreso de almuerzo → salida. */
+export type AttendanceKind = 'check_in' | 'lunch_out' | 'lunch_in' | 'check_out';
+/** Calificación contra el horario del empleado (null si no tiene horario). */
+export type Punctuality = 'on_time' | 'late' | 'early_leave' | 'lunch_exceeded' | 'unscheduled';
 export type AttendanceStatus = 'pending' | 'verified' | 'rejected' | 'flagged';
 
 export type RejectionReason =
@@ -65,6 +68,25 @@ export interface AttendanceRecord {
   match_score: number | null;
   spoof_score: number | null;
   offline: boolean;
+  /** Ausentes en servidores anteriores a los horarios. */
+  punctuality?: Punctuality | null;
+  punctuality_min?: number | null;
+  scheduled_at?: string | null;
+}
+
+/** Horas de un día laborable en `HH:MM` (zona de la sede). Sin almuerzo: `lunch_*` null. */
+export interface ScheduleDay {
+  start: string;
+  end: string;
+  lunch_start: string | null;
+  lunch_end: string | null;
+}
+
+export interface WorkSchedule {
+  name: string;
+  tolerance_min: number;
+  /** null si hoy es día libre. */
+  today: ScheduleDay | null;
 }
 
 export interface Employee {
@@ -80,6 +102,10 @@ export interface Employee {
   site: Site | null;
   last_attendance: AttendanceRecord | null;
   next_kind: AttendanceKind;
+  /** null si no tiene horario asignado; ausente en servidores anteriores. */
+  schedule?: WorkSchedule | null;
+  /** Ya marcó salida a almuerzo hoy (según el servidor). */
+  lunch_done_today?: boolean;
 }
 
 export interface AuthResponse {

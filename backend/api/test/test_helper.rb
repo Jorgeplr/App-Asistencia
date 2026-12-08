@@ -43,6 +43,21 @@ module TestFactories
     }.merge(attrs))
   end
 
+  # Horario "Oficina": L-V 08:00–17:00 con almuerzo 13:00–14:00, sábado 08:00–12:00, domingo libre.
+  def create_schedule(name: "Oficina #{SecureRandom.hex(3)}", tolerance_min: 5)
+    schedule = WorkSchedule.new(name: name, tolerance_min: tolerance_min)
+    weekday = { "enabled" => "1", "start" => "08:00", "end" => "17:00", "lunch_start" => "13:00", "lunch_end" => "14:00" }
+    schedule.assign_days((1..5).to_h { |wday| [wday.to_s, weekday] }
+                               .merge("6" => { "enabled" => "1", "start" => "08:00", "end" => "12:00" }))
+    schedule.save!
+    schedule
+  end
+
+  # Hora local de Guayaquil (zona de las sedes de prueba). 2026-12-07 es lunes.
+  def gye(str)
+    ActiveSupport::TimeZone["America/Guayaquil"].parse(str)
+  end
+
   # Vector unitario en el eje `axis` (normalizado L2, como los de SFace).
   def unit_vector(axis = 0)
     Array.new(DIMS, 0.0).tap { |v| v[axis] = 1.0 }

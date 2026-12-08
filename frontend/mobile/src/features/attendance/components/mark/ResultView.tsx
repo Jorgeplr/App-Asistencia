@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import type { AttendanceKind, AttendanceRecord } from '@/shared/api/types';
+import type { AttendanceKind, AttendanceRecord, Punctuality } from '@/shared/api/types';
 import { AppText } from '@/shared/ui/components/AppText';
 import { Button } from '@/shared/ui/components/Button';
 import { Card } from '@/shared/ui/components/Card';
@@ -14,14 +14,19 @@ import { InfoRow } from '@/shared/ui/components/InfoRow';
 import { enterUp } from '@/shared/ui/components/motion';
 import { Screen } from '@/shared/ui/components/Screen';
 import { STATUS_VISUAL, StatusChip, type ChipStatus } from '@/shared/ui/components/StatusChip';
-import { formatTime, KIND_LABEL, rejectionText } from '@/shared/texts';
+import { formatTime, KIND_DONE, KIND_LABEL, punctualityText, rejectionText } from '@/shared/texts';
 import { spacing, type Tone } from '@/shared/ui/theme';
 
 import { stageStyles } from './styles';
 
-const KIND_ICON: Record<AttendanceKind, IconName> = {
-  check_in: 'log-in-outline',
-  check_out: 'log-out-outline',
+import { KIND_ICON } from '../../kinds';
+
+const PUNCTUALITY_TONE: Record<Punctuality, Tone> = {
+  on_time: 'success',
+  late: 'warning',
+  lunch_exceeded: 'warning',
+  early_leave: 'danger',
+  unscheduled: 'neutral',
 };
 
 /** Divisor alineado con el texto de las filas (tile sm 32 + gap md). */
@@ -78,7 +83,7 @@ export function ResultView({
     icon = STATUS_VISUAL[r.status].icon;
     switch (r.status) {
       case 'verified':
-        title = `¡${KIND_LABEL[kind]} registrada!`;
+        title = KIND_DONE[kind];
         haptic = Haptics.NotificationFeedbackType.Success;
         break;
       case 'pending':
@@ -144,6 +149,17 @@ export function ResultView({
               <>
                 <Divider inset={ROW_INSET} />
                 <InfoRow icon="time-outline" label="Hora" value={formatTime(record.captured_at)} />
+                {punctualityText(record) ? (
+                  <>
+                    <Divider inset={ROW_INSET} />
+                    <InfoRow
+                      icon={record.punctuality === 'on_time' ? 'checkmark-circle-outline' : 'alarm-outline'}
+                      tone={PUNCTUALITY_TONE[record.punctuality ?? 'unscheduled']}
+                      label="Horario"
+                      value={punctualityText(record)!}
+                    />
+                  </>
+                ) : null}
                 {record.verification_method === 'fingerprint' ? (
                   <>
                     <Divider inset={ROW_INSET} />

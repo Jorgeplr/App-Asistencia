@@ -19,7 +19,10 @@ class AttendanceRecordPresenter
       distance_m: @record.distance_m&.round(1),
       match_score: @record.match_score&.round(3),
       spoof_score: @record.spoof_score&.round(3),
-      offline: @record.offline
+      offline: @record.offline,
+      punctuality: @record.punctuality,
+      punctuality_min: @record.punctuality_min,
+      scheduled_at: @record.scheduled_at&.in_time_zone(tz)&.iso8601
     }
   end
 end

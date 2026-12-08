@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_07_120000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_08_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -76,6 +76,9 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_07_120000) do
     t.datetime "updated_at", null: false
     t.string "verification_method", default: "face", null: false
     t.jsonb "biometric", default: {}, null: false
+    t.string "punctuality"
+    t.integer "punctuality_min"
+    t.datetime "scheduled_at"
     t.index ["device_id"], name: "index_attendance_records_on_device_id"
     t.index ["employee_id", "captured_at"], name: "index_attendance_records_on_employee_id_and_captured_at"
     t.index ["employee_id", "client_uuid"], name: "index_attendance_records_on_employee_id_and_client_uuid", unique: true
@@ -114,11 +117,13 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_07_120000) do
     t.string "consent_version"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.bigint "work_schedule_id"
     t.index ["code"], name: "index_employees_on_code", unique: true
     t.index ["document_id"], name: "index_employees_on_document_id"
     t.index ["email"], name: "index_employees_on_email", unique: true
     t.index ["face_status"], name: "index_employees_on_face_status"
     t.index ["site_id"], name: "index_employees_on_site_id"
+    t.index ["work_schedule_id"], name: "index_employees_on_work_schedule_id"
   end
 
   create_table "face_templates", force: :cascade do |t|
@@ -314,6 +319,27 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_07_120000) do
     t.index ["key"], name: "index_solid_queue_semaphores_on_key", unique: true
   end
 
+  create_table "work_schedule_days", force: :cascade do |t|
+    t.bigint "work_schedule_id", null: false
+    t.integer "wday", null: false
+    t.integer "start_min", null: false
+    t.integer "end_min", null: false
+    t.integer "lunch_start_min"
+    t.integer "lunch_end_min"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["work_schedule_id", "wday"], name: "index_work_schedule_days_on_work_schedule_id_and_wday", unique: true
+    t.index ["work_schedule_id"], name: "index_work_schedule_days_on_work_schedule_id"
+  end
+
+  create_table "work_schedules", force: :cascade do |t|
+    t.string "name", null: false
+    t.integer "tolerance_min", default: 5, null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["name"], name: "index_work_schedules_on_name", unique: true
+  end
+
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "attendance_records", "admin_users", column: "reviewed_by_id"
@@ -322,6 +348,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_07_120000) do
   add_foreign_key "attendance_records", "sites"
   add_foreign_key "devices", "employees"
   add_foreign_key "employees", "sites"
+  add_foreign_key "employees", "work_schedules"
   add_foreign_key "face_templates", "admin_users", column: "reviewed_by_id"
   add_foreign_key "face_templates", "employees"
   add_foreign_key "refresh_tokens", "devices"
@@ -334,4 +361,5 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_07_120000) do
   add_foreign_key "solid_queue_ready_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_recurring_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_scheduled_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
+  add_foreign_key "work_schedule_days", "work_schedules", on_delete: :cascade
 end

@@ -3,6 +3,7 @@
 <% sites = Site.order(:name).to_a %>
 <% suggested_code = new_record ? suggested_employee_code : employee.code %>
 <% current_site = sites.find { |s| s.id == employee.site_id } %>
+<% schedules = WorkSchedule.includes(:days).order(:name).to_a %>
 
 <div class="form-layout">
   <%= form_with model: [:admin, employee], class: "form-sections", id: "employee-form", data: { employee_form: true } do |f| %>
@@ -111,6 +112,20 @@
         <%= field_error(employee, :site) %>
       </div>
 
+      <div class="field">
+        <%= f.label :work_schedule_id do %>Horario <span class="optional">(opcional)</span><% end %>
+        <% if schedules.any? %>
+          <%= f.select :work_schedule_id,
+                       options_for_select(schedules.map { |s| [s.name, s.id, { "data-summary": s.summary }] }, employee.work_schedule_id),
+                       { include_blank: "Sin horario" }, data: { preview: "schedule" },
+                       **field_aria(employee, :work_schedule, hint: "employee_work_schedule_hint") %>
+        <% end %>
+        <p class="hint" id="employee_work_schedule_hint">
+          <%= icon("calendar-clock", size: 14) %><span data-schedule-summary><%= employee.work_schedule&.summary || "Sin horario: solo marca entrada y salida, sin cálculo de atrasos." %></span>
+          <% if schedules.empty? %><%= link_to "Crea un horario", new_admin_work_schedule_path %> para controlar atrasos y almuerzo.<% end %>
+        </p>
+      </div>
+
       <label class="switch">
         <%= f.check_box :active, role: "switch", data: { preview: "active" } %>
         <span class="switch-track" aria-hidden="true"></span>
@@ -177,6 +192,12 @@
         out("site").textContent = opt ? opt.text : "Sin sede";
         var geo = document.querySelector("[data-site-geofence]");
         if (geo && opt) geo.textContent = "Geocerca: " + opt.getAttribute("data-geofence");
+      }
+      var schedule = input("schedule");
+      if (schedule) {
+        var chosen = schedule.options[schedule.selectedIndex];
+        var summaryOut = document.querySelector("[data-schedule-summary]");
+        if (summaryOut) summaryOut.textContent = chosen && chosen.value ? chosen.getAttribute("data-summary") : "Sin horario: solo marca entrada y salida, sin cálculo de atrasos.";
       }
       out("status").textContent = active ? "Activo" : "Inactivo";
       out("status").className = "tag " + (active ? "verified" : "face-none");

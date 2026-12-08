@@ -72,9 +72,20 @@ Errores comunes: `401 unauthorized` · `401 token_expired` · `403 device_mismat
   "consent_at": "2026-12-04T08:00:00-05:00",
   "site": { "id": 1, "name": "Matriz", "latitude": -2.170998, "longitude": -79.922359, "radius_m": 150, "shape": "circle", "polygon": null, "timezone": "America/Guayaquil" },
   "last_attendance": { "...AttendanceRecord o null..." },
-  "next_kind": "check_in|check_out"
+  "next_kind": "check_in|lunch_out|lunch_in|check_out",
+  "schedule": {
+    "name": "Oficina", "tolerance_min": 5,
+    "today": { "start": "08:00", "end": "17:00", "lunch_start": "13:00", "lunch_end": "14:00" }
+  },
+  "lunch_done_today": false
 }
 ```
+
+Horario (`schedule`):
+
+- `schedule` es `null` si el empleado no tiene horario: solo marca `check_in`/`check_out` y no hay puntualidad.
+- `schedule.today` es `null` si hoy es día libre; `lunch_start`/`lunch_end` son `null` si hoy no hay almuerzo. Horas `HH:MM` en la zona de la sede.
+- `next_kind` sigue el orden del día con las marcas no rechazadas de hoy: ninguna → `check_in`; `check_in` → `lunch_out` si hoy hay almuerzo y `lunch_done_today` es `false`, si no `check_out`; `lunch_out` → `lunch_in`; `lunch_in` → `check_out`; `check_out` → `check_in`. La app aplica la misma regla a su cola offline.
 
 `site.shape` es `circle` o `polygon`:
 
@@ -100,7 +111,7 @@ Si `face_status == approved` → `409 already_enrolled` (RRHH debe resetear).
 |---|---|---|
 | `verification_method` | `fingerprint`/`face` | informativo: el servidor usa su `ATTENDANCE_METHOD` |
 | `photo` | JPEG | obligatorio solo con `face` (con huella se ignora) |
-| `kind` | `check_in`/`check_out` | |
+| `kind` | `check_in`/`lunch_out`/`lunch_in`/`check_out` | entrada, salida a almuerzo, regreso de almuerzo, salida |
 | `client_uuid` | uuid-v4 | idempotencia |
 | `captured_at` | ISO-8601 | hora del dispositivo |
 | `latitude`, `longitude`, `accuracy_m` | número | |
@@ -123,9 +134,22 @@ Si `face_status == approved` → `409 already_enrolled` (RRHH debe resetear).
   "rejection_reason": null,
   "captured_at": "...", "received_at": "...",
   "within_geofence": true, "distance_m": 23.4,
-  "match_score": 0.61, "spoof_score": 0.05, "offline": false
+  "match_score": 0.61, "spoof_score": 0.05, "offline": false,
+  "punctuality": "on_time|late|early_leave|lunch_exceeded|unscheduled",
+  "punctuality_min": 12,
+  "scheduled_at": "2026-12-07T08:00:00-05:00"
 }
 ```
+
+Puntualidad: se calcula al recibir la marcación contra el horario del empleado (zona de la sede) y no cambia después aunque se edite el horario. No afecta `status`. `null` en los tres campos si el empleado no tiene horario.
+
+| `kind` | `scheduled_at` | `punctuality` |
+|---|---|---|
+| `check_in` | entrada | `late` con los minutos completos si pasan `tolerance_min`; si no `on_time` |
+| `lunch_out` | inicio del almuerzo | `on_time` (`unscheduled` si ese día no hay almuerzo) |
+| `lunch_in` | salida a almuerzo + duración permitida (o fin del almuerzo) | `lunch_exceeded` con los minutos de más si pasan `tolerance_min` |
+| `check_out` | salida | `early_leave` con los minutos que faltaban |
+| cualquiera en día libre | `null` | `unscheduled` |
 
 Orden de verificación (`AttendanceVerifier`) y `rejection_reason`. Cada marcación guarda su `verification_method`, así las offline creadas antes de cambiar `ATTENDANCE_METHOD` se verifican con el suyo.
 

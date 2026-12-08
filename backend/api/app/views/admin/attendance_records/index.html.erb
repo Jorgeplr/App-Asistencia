@@ -31,7 +31,7 @@
 <% if @records.any? %>
   <p class="muted"><%= @pagy.count %> marcaciones</p>
   <table>
-    <tr><th>Estado</th><th>Empleado</th><th>Sede</th><th>Tipo</th><th>Capturada</th><th>Distancia</th><th>Verificación</th><th>Motivo</th><th></th></tr>
+    <tr><th>Estado</th><th>Empleado</th><th>Sede</th><th>Tipo</th><th>Capturada</th><th>Puntualidad</th><th>Distancia</th><th>Verificación</th><th>Motivo</th><th></th></tr>
     <% @records.each do |record| %>
       <tr>
         <td><%= status_tag(record.status) %><% if record.offline %> <span class="muted">offline</span><% end %></td>
@@ -39,6 +39,7 @@
         <td><%= record.site.name %></td>
         <td><%= kind_label(record.kind) %></td>
         <td><%= local_time(record.captured_at, record.time_zone) %></td>
+        <td><%= punctuality_tag(record) %></td>
         <td><%= record.distance_m ? "#{record.distance_m.round} m" : "—" %></td>
         <td><%= verification_summary(record) %></td>
         <td><%= reason_label(record.rejection_reason) %></td>
