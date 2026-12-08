@@ -97,6 +97,26 @@
       }, opts || {}));
     }
 
+    function toPath(poly) { return (poly || []).map(function (p) { return { lat: p[0], lng: p[1] }; }); }
+    function isPolygon(s) { return s.shape === "polygon" && s.polygon && s.polygon.length >= 3; }
+
+    // Geocerca de una sede según su forma. Devuelve sus límites para encuadrar el mapa.
+    function siteShape(map, s) {
+      if (isPolygon(s)) {
+        var poly = new google.maps.Polygon({
+          map: map, paths: toPath(s.polygon), clickable: false,
+          strokeColor: COLORS.site, strokeOpacity: 0.9, strokeWeight: 2, fillColor: COLORS.site, fillOpacity: 0.1
+        });
+        var b = new google.maps.LatLngBounds();
+        poly.getPath().forEach(function (ll) { b.extend(ll); });
+        return b;
+      }
+      return siteCircle(map, s).getBounds();
+    }
+    function geofenceTitle(s) {
+      return s.name + (isPolygon(s) ? " · geocerca dibujada (" + s.polygon.length + " puntos)" : " · geocerca de " + s.radius + " m");
+    }
+
     function marker(map, position, content, title, extra) {
       return new google.maps.marker.AdvancedMarkerElement(Object.assign({
         map: map, position: position, content: content, title: title
@@ -136,7 +156,8 @@
 
     // ---------- Detalle de marcación y vistas generales (dashboard, sedes) ----------
     function initView(el, cfg) {
-      var map = baseMap(el, cfg, { center: cfg.sites[0] ? { lat: cfg.sites[0].lat, lng: cfg.sites[0].lng } : null, zoom: 15 });
+      var first = cfg.sites && cfg.sites[0];
+      var map = baseMap(el, cfg, { center: first ? { lat: first.lat, lng: first.lng } : cfg.default_center || { lat: -2.170998, lng: -79.922359 }, zoom: first ? 15 : 12 });
       var bounds = new google.maps.LatLngBounds();
       var info = new google.maps.InfoWindow({ maxWidth: 280 });
       var byStatus = {};
@@ -144,9 +165,8 @@
 
       (cfg.sites || []).forEach(function (s) {
         if (!valid(s.lat, s.lng)) return;
-        var c = siteCircle(map, s);
-        bounds.union(c.getBounds());
-        marker(map, { lat: s.lat, lng: s.lng }, pin("site", { label: s.name }), s.name + " · geocerca de " + s.radius + " m", { zIndex: 1 });
+        bounds.union(siteShape(map, s));
+        marker(map, { lat: s.lat, lng: s.lng }, pin("site", { label: s.name }), geofenceTitle(s), { zIndex: 1 });
       });
 
       (cfg.points || []).forEach(function (p) {
@@ -197,6 +217,34 @@
         });
       }
 
+      if (cfg.create_url) {
+        var createInfo = new google.maps.InfoWindow({ maxWidth: 260 });
+        var tip = document.createElement("div");
+        tip.className = "map-hint";
+        tip.textContent = "Haz clic en el mapa para crear una sede en ese punto";
+        map.controls[google.maps.ControlPosition.BOTTOM_CENTER].push(tip);
+        map.setOptions({ draggableCursor: "crosshair" });
+        map.addListener("click", function (e) {
+          var p = { lat: e.latLng.lat(), lng: e.latLng.lng() };
+          var box = document.createElement("div");
+          box.className = "map-popup";
+          var coords = document.createElement("div");
+          coords.className = "muted";
+          coords.textContent = p.lat.toFixed(6) + ", " + p.lng.toFixed(6);
+          var a = document.createElement("a");
+          a.className = "btn map-popup-link";
+          a.href = cfg.create_url + "?lat=" + p.lat.toFixed(7) + "&lng=" + p.lng.toFixed(7);
+          a.textContent = "Crear sede aquí";
+          box.appendChild(coords);
+          box.appendChild(a);
+          info.close();
+          createInfo.setHeaderContent(popupHeader("Nueva sede"));
+          createInfo.setContent(box);
+          createInfo.setPosition(p);
+          createInfo.open({ map: map, shouldFocus: true });
+        });
+      }
+
       function fit() {
         if (bounds.isEmpty()) return;
         map.fitBounds(bounds, { top: 56, right: 56, bottom: 40, left: 40 });
@@ -226,6 +274,14 @@
       var latInput = document.getElementById(cfg.fields.lat);
       var lngInput = document.getElementById(cfg.fields.lng);
       var radiusInput = document.getElementById(cfg.fields.radius);
+      var polygonInput = document.getElementById(cfg.fields.polygon);
+      var shapeInputs = Array.prototype.slice.call(document.querySelectorAll("input[name='" + cfg.fields.shape + "']"));
+      var polyInfo = document.querySelector("[data-polygon-info='" + el.id + "']");
+      var undoBtn = document.querySelector("[data-polygon-undo='" + el.id + "']");
+      var clearBtn = document.querySelector("[data-polygon-clear='" + el.id + "']");
+      var checked = shapeInputs.filter(function (i) { return i.checked; })[0];
+      var mode = checked ? checked.value : "circle";
+      var polygon = null;
       var s = cfg.site || {};
       var has = valid(s.lat, s.lng);
       var start = has ? { lat: s.lat, lng: s.lng } : cfg.default_center;
@@ -268,6 +324,8 @@
         if (opts.write) writeFields(pos);
         if (opts.fit) map.fitBounds(circle.getBounds(), 48);
         hint.hidden = true;
+        // En modo polígono el pin y el círculo existen pero no se muestran.
+        if (mode === "polygon") { circle.setMap(null); pinMarker.map = null; }
       }
       function latLng(p) {
         return typeof p.lat === "function" ? { lat: p.lat(), lng: p.lng() } : { lat: p.lat, lng: p.lng };
@@ -282,7 +340,116 @@
         map.fitBounds(circle.getBounds(), 48);
       }
 
-      map.addListener("click", function (e) { place(latLng(e.latLng), { write: true }); });
+      map.addListener("click", function (e) {
+        if (mode === "polygon") addVertex(latLng(e.latLng));
+        else place(latLng(e.latLng), { write: true });
+      });
+
+      function addVertex(pos) {
+        var path = ensurePolygon().getPath();
+        if (path.getLength() >= cfg.polygon_max) {
+          if (polyInfo) polyInfo.textContent = "Máximo " + cfg.polygon_max + " puntos.";
+          return;
+        }
+        path.push(new google.maps.LatLng(pos.lat, pos.lng));
+      }
+
+      function ensurePolygon() {
+        if (polygon) return polygon;
+        polygon = new google.maps.Polygon({
+          map: map, paths: toPath(s.polygon), editable: true, clickable: true,
+          strokeColor: COLORS.site, strokeOpacity: 0.9, strokeWeight: 2, fillColor: COLORS.site, fillOpacity: 0.14
+        });
+        // Clic dentro del área agrega un punto (salvo sobre un vértice o un punto medio).
+        polygon.addListener("click", function (e) { if (e.vertex == null && e.edge == null) addVertex(latLng(e.latLng)); });
+        // Clic derecho sobre un vértice lo borra.
+        polygon.addListener("contextmenu", function (e) { if (e.vertex != null) polygon.getPath().removeAt(e.vertex); });
+        var path = polygon.getPath();
+        ["insert_at", "remove_at", "set_at"].forEach(function (ev) { path.addListener(ev, syncPolygon); });
+        return polygon;
+      }
+
+      function syncPolygon() {
+        var path = polygon ? polygon.getPath() : null;
+        var pts = path ? path.getArray().map(function (ll) { return [+ll.lat().toFixed(7), +ll.lng().toFixed(7)]; }) : [];
+        polygonInput.value = pts.length ? JSON.stringify(pts) : "";
+        if (undoBtn) undoBtn.disabled = pts.length === 0;
+        if (clearBtn) clearBtn.disabled = pts.length === 0;
+        if (polyInfo) {
+          if (!pts.length) polyInfo.textContent = "Haz clic en el mapa para marcar las esquinas del área.";
+          else if (pts.length < 3) polyInfo.textContent = pts.length + (pts.length === 1 ? " punto" : " puntos") + " · faltan " + (3 - pts.length) + " para cerrar el área";
+          else {
+            var area = google.maps.geometry ? google.maps.geometry.spherical.computeArea(path) : 0;
+            polyInfo.textContent = pts.length + " puntos · ~" + Math.round(area).toLocaleString("es-EC") + " m²";
+          }
+        }
+        // Centro aproximado (promedio) solo para mostrar: el servidor guarda el centroide exacto.
+        if (mode === "polygon" && pts.length >= 3) {
+          writeFields({
+            lat: pts.reduce(function (a, p) { return a + p[0]; }, 0) / pts.length,
+            lng: pts.reduce(function (a, p) { return a + p[1]; }, 0) / pts.length
+          });
+        }
+        if (mode === "polygon") hint.hidden = pts.length > 0;
+      }
+
+      // Al pasar a polígono sin puntos: cuadrado inscrito en el círculo actual.
+      function seedSquare() {
+        if (!circle || !google.maps.geometry) return;
+        var c = circle.getCenter();
+        var r = circle.getRadius();
+        [45, 135, 225, 315].forEach(function (h) {
+          polygon.getPath().push(google.maps.geometry.spherical.computeOffset(c, r, h));
+        });
+      }
+
+      function fitPolygon() {
+        if (!polygon || polygon.getPath().getLength() < 2) return;
+        var b = new google.maps.LatLngBounds();
+        polygon.getPath().forEach(function (ll) { b.extend(ll); });
+        map.fitBounds(b, 48);
+      }
+
+      function setMode(next) {
+        mode = next;
+        var poly = mode === "polygon";
+        if (poly) {
+          ensurePolygon().setMap(map);
+          if (polygon.getPath().getLength() === 0) seedSquare();
+          fitPolygon();
+        } else if (polygon) {
+          polygon.setMap(null);
+        }
+        if (circle) circle.setMap(poly ? null : map);
+        if (pinMarker) pinMarker.map = poly ? null : map;
+        if (!poly && !pinMarker) fromFields();
+        latInput.readOnly = poly;
+        lngInput.readOnly = poly;
+        if (radiusInput) radiusInput.required = !poly;
+        document.querySelectorAll("[data-shape-only]").forEach(function (node) {
+          node.hidden = node.getAttribute("data-shape-only") !== mode;
+        });
+        hint.textContent = poly ? "Haz clic en el mapa para marcar cada esquina del área"
+                                : "Haz clic en el mapa o busca una dirección para ubicar la sede";
+        hint.hidden = poly ? polygon.getPath().getLength() > 0 : !!pinMarker;
+        syncPolygon();
+      }
+
+      function goTo(pos) {
+        if (mode === "polygon") { map.panTo(pos); if (map.getZoom() < 17) map.setZoom(18); }
+        else place(pos, { write: true, fit: true });
+      }
+
+      shapeInputs.forEach(function (input) {
+        input.addEventListener("change", function () { if (input.checked) setMode(input.value); });
+      });
+      if (undoBtn) undoBtn.addEventListener("click", function () {
+        if (polygon && polygon.getPath().getLength()) polygon.getPath().pop();
+      });
+      if (clearBtn) clearBtn.addEventListener("click", function () {
+        if (polygon) polygon.getPath().clear();
+        syncPolygon();
+      });
 
       function fromFields() {
         var lat = parseFloat(String(latInput.value).replace(",", "."));
@@ -309,7 +476,7 @@
           var onPlace = function (result) {
             result.fetchFields({ fields: ["location", "displayName", "formattedAddress"] }).then(function () {
               if (!result.location) return;
-              place(latLng(result.location), { write: true, fit: true });
+              goTo(latLng(result.location));
             });
           };
           ac.addEventListener("gmp-select", function (e) { if (e.placePrediction) onPlace(e.placePrediction.toPlace()); });
@@ -323,6 +490,8 @@
         searchBox.hidden = true;
       }
 
+      setMode(mode);
+
       var locate = document.querySelector("[data-map-locate='" + el.id + "']");
       if (locate) {
         if (!("geolocation" in navigator)) { locate.hidden = true; return; }
@@ -332,7 +501,7 @@
           navigator.geolocation.getCurrentPosition(function (p) {
             locate.disabled = false;
             locate.removeAttribute("aria-busy");
-            place({ lat: p.coords.latitude, lng: p.coords.longitude }, { write: true, fit: true });
+            goTo({ lat: p.coords.latitude, lng: p.coords.longitude });
           }, function () {
             locate.disabled = false;
             locate.removeAttribute("aria-busy");

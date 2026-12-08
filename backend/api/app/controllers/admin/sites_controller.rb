@@ -8,7 +8,7 @@ module Admin
     end
 
     def new
-      @site = Site.new(radius_m: 150, timezone: "America/Guayaquil")
+      @site = Site.new(radius_m: 150, timezone: "America/Guayaquil", **coordinates_from_map)
     end
 
     def create
@@ -45,7 +45,16 @@ module Admin
     end
 
     def site_params
-      params.require(:site).permit(:name, :latitude, :longitude, :radius_m, :timezone)
+      params.require(:site).permit(:name, :latitude, :longitude, :radius_m, :timezone, :shape, :polygon)
+    end
+
+    # "Crear sede aquí" en el mapa de Sedes: ?lat=&lng=. Valores inválidos se ignoran.
+    def coordinates_from_map
+      lat = Float(params[:lat], exception: false)
+      lng = Float(params[:lng], exception: false)
+      return {} unless lat&.between?(-90, 90) && lng&.between?(-180, 180)
+
+      { latitude: lat.round(7), longitude: lng.round(7) }
     end
   end
 end

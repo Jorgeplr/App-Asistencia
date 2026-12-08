@@ -27,7 +27,8 @@ class Admin::MapsTest < ActionDispatch::IntegrationTest
     assert_response :success
 
     config = map_config("site-picker")
-    assert_equal({ "lat" => "site_latitude", "lng" => "site_longitude", "radius" => "site_radius_m" }, config["fields"])
+    assert_equal({ "lat" => "site_latitude", "lng" => "site_longitude", "radius" => "site_radius_m",
+                   "shape" => "site[shape]", "polygon" => "site_polygon" }, config["fields"])
     assert_in_delta @employee.site.latitude.to_f, config.dig("site", "lat"), 1e-7
     assert_equal @employee.site.radius_m, config.dig("site", "radius")
     assert_equal MapsHelper::DEMO_MAP_ID, config["map_id"]
@@ -105,10 +106,19 @@ class Admin::MapsTest < ActionDispatch::IntegrationTest
     assert_select "button[data-map-fit]"
   end
 
-  test "sites index shows every site on a map" do
+  test "sites index shows every site with its shape and lets you create one from the map" do
+    @employee.site.update!(shape: "polygon", polygon: square_polygon)
     get admin_sites_path
     assert_response :success
-    assert_equal [@employee.site.name], map_config("overview")["sites"].map { |s| s["name"] }
+    config = map_config("overview")
+    site = config["sites"].first
+    assert_equal [@employee.site.name, "polygon", 4], [site["name"], site["shape"], site["polygon"].size]
+    assert_equal new_admin_site_path, config["create_url"]
+  end
+
+  test "dashboard map does not offer creating sites" do
+    get admin_root_path
+    assert_nil map_config("overview")["create_url"]
   end
 
   test "without an API key the panel shows a notice and loads no Google script" do

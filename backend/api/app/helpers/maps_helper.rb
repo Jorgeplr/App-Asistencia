@@ -71,16 +71,21 @@ module MapsHelper
   end
 
   def site_geo(site)
-    { name: site.name, lat: site.latitude&.to_f, lng: site.longitude&.to_f, radius: site.radius_m.to_i }
+    {
+      name: site.name, lat: site.latitude&.to_f, lng: site.longitude&.to_f, radius: site.radius_m.to_i,
+      shape: site.shape, polygon: site.polygon_shape? ? site.polygon&.map { |lat, lng| [lat.to_f, lng.to_f] } : nil
+    }
   end
 
-  # Formulario de sede: marcador movible, buscador de direcciones y círculo editable.
+  # Formulario de sede: círculo (pin + borde editable) o polígono (vértices editables).
   def site_picker_map_config(site)
     {
       site: site_geo(site),
       default_center: DEFAULT_CENTER,
-      fields: { lat: "site_latitude", lng: "site_longitude", radius: "site_radius_m" },
-      radius_max: 10_000
+      fields: { lat: "site_latitude", lng: "site_longitude", radius: "site_radius_m",
+                shape: "site[shape]", polygon: "site_polygon" },
+      radius_max: Site::MAX_RADIUS_M,
+      polygon_max: Site::POLYGON_POINTS.max
     }
   end
 
@@ -90,12 +95,14 @@ module MapsHelper
   end
 
   # Dashboard y listado de sedes: todas las sedes y (opcional) las marcaciones de hoy.
-  def overview_map_config(sites, records = [])
+  # `create_url`: clic en el mapa ofrece "Crear sede aquí".
+  def overview_map_config(sites, records = [], create_url: nil)
     {
       sites: sites.map { |site| site_geo(site) },
       points: records.map { |record| record_point(record, popup: true) },
-      cluster: true
-    }
+      cluster: true,
+      create_url: create_url
+    }.compact
   end
 
   private

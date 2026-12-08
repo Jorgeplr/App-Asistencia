@@ -1,6 +1,8 @@
 // Geocerca: misma regla que el servidor (contrato §2, AttendanceVerifier paso 3).
 // El servidor decide; el cliente solo advierte y deja que la persona confirme el envío.
 
+import { distanceToPolygonEdgeM, pointInPolygon, type LatLngPair } from './polygon';
+
 export interface GeoPoint {
   latitude: number;
   longitude: number;
@@ -8,6 +10,16 @@ export interface GeoPoint {
 
 export interface GeofenceSite extends GeoPoint {
   radius_m: number;
+  /** Ausente en servidores viejos: se trata como círculo. */
+  shape?: 'circle' | 'polygon';
+  polygon?: LatLngPair[] | null;
+}
+
+/** `true` si la sede usa un polígono válido (3+ puntos) como geocerca. */
+export function isPolygonSite(
+  site: GeofenceSite,
+): site is GeofenceSite & { shape: 'polygon'; polygon: LatLngPair[] } {
+  return site.shape === 'polygon' && Array.isArray(site.polygon) && site.polygon.length >= 3;
 }
 
 const EARTH_RADIUS_M = 6_371_000;
@@ -28,9 +40,12 @@ export function haversineMeters(a: GeoPoint, b: GeoPoint): number {
 
 export interface GeofenceCheck {
   within: boolean;
+  /** Distancia al centro guardado de la sede (centroide si es polígono). */
   distance_m: number;
-  /** Radio efectivo usado: `radius_m + min(accuracy_m, 100)`. */
+  /** Círculo: `radius_m + min(accuracy_m, 100)`. Polígono: solo el margen por precisión GPS. */
   allowed_m: number;
+  /** Metros fuera del área, sin contar el margen; 0 si está dentro. */
+  outside_by_m: number;
 }
 
 export function checkGeofence(
@@ -41,8 +56,13 @@ export function checkGeofence(
 ): GeofenceCheck {
   const distance_m = haversineMeters(site, { latitude: lat, longitude: lng });
   const acc = accuracy !== null && accuracy !== undefined && Number.isFinite(accuracy) ? accuracy : 0;
-  const allowed_m = site.radius_m + Math.min(Math.max(acc, 0), MAX_ACCURACY_TOLERANCE_M);
-  return { within: distance_m <= allowed_m, distance_m, allowed_m };
+  const tolerance = Math.min(Math.max(acc, 0), MAX_ACCURACY_TOLERANCE_M);
+  if (isPolygonSite(site)) {
+    const outside_by_m = pointInPolygon(site.polygon, lat, lng) ? 0 : distanceToPolygonEdgeM(site.polygon, lat, lng);
+    return { within: outside_by_m <= tolerance, distance_m, allowed_m: tolerance, outside_by_m };
+  }
+  const allowed_m = site.radius_m + tolerance;
+  return { within: distance_m <= allowed_m, distance_m, allowed_m, outside_by_m: Math.max(distance_m - site.radius_m, 0) };
 }
 
 /** Coordenada en orden GeoJSON: `[longitud, latitud]`. */

@@ -256,6 +256,16 @@
       .map-search gmp-place-autocomplete { width: 100%; color-scheme: light; }
       .map-tools { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
       .coords { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+      .segmented { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+      .segmented legend { font-weight: 600; margin-bottom: 6px; padding: 0; }
+      .segmented label { position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 1px solid var(--border-strong); border-radius: 999px; cursor: pointer; background: var(--surface); transition: background .15s var(--ease), border-color .15s var(--ease); }
+      .segmented label:hover { background: var(--surface-muted); }
+      .segmented label:has(input:checked) { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+      .segmented label:has(input:disabled) { opacity: .5; cursor: not-allowed; }
+      .segmented label:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
+      .segmented input { position: absolute; opacity: 0; pointer-events: none; }
+      .polygon-tools .btn { min-height: 36px; }
+      [data-shape-only][hidden] { display: none !important; }
       @media (max-width: 560px) { .coords { grid-template-columns: 1fr; } }
 
       @media (max-width: 760px) {
