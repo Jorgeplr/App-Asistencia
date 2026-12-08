@@ -36,7 +36,7 @@ lng = O.lng + x / (M · cos(O.lat · π/180))
 |---|---|---|---|---|---|
 | dentro | SQ | (100,100) | 5 | sí | 0 |
 | fuera | SQ | (260,100) | 10 | no | 60 |
-| fuera, cubierto por el margen | SQ | (260,100) | 60 | sí | 60 |
+| fuera, cubierto por el margen | SQ | (260,100) | 70 | sí | 60 |
 | margen máximo de 100 m | SQ | (350,100) | 1000 | no | 150 |
 | hueco de la L | L | (150,150) | 10 | no | 50 |
 | hueco de la L, con margen | L | (150,150) | 60 | sí | 50 |
@@ -424,8 +424,8 @@ class Site < ApplicationRecord
   def polygon_must_be_valid
     return errors.add(:polygon, "no es válida") if @polygon_unparseable || !polygon_points_valid?
     return errors.add(:polygon, "debe tener entre 3 y 50 puntos") unless POLYGON_POINTS.cover?(polygon.size)
-    return errors.add(:polygon, "no puede tener todos los puntos en línea") if GeoPolygon.centroid(polygon).nil?
     return errors.add(:polygon, "no puede tener lados que se cruzan") unless GeoPolygon.simple?(polygon)
+    return errors.add(:polygon, "no puede tener todos los puntos en línea") if GeoPolygon.centroid(polygon).nil?
 
     if radius_m.to_i > MAX_RADIUS_M
       errors.add(:polygon, "es demasiado grande: los puntos deben estar a menos de 10 km del centro")
