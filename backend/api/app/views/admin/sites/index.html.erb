@@ -2,21 +2,20 @@
 
 <p><%= link_to "Nueva sede", new_admin_site_path, class: "btn ok" %></p>
 
-<% if @sites.any? %>
-  <section class="map-card" style="margin-bottom:24px" aria-labelledby="sites-map-title">
-    <div class="map-card-head"><h3 id="sites-map-title"><%= icon("map", size: 18) %>Sedes y geocercas</h3></div>
-    <%= map_tag("overview", overview_map_config(@sites), height: 360, label: "Mapa de todas las sedes con su geocerca") %>
-  </section>
-<% end %>
+<section class="map-card" style="margin-bottom:24px" aria-labelledby="sites-map-title">
+  <div class="map-card-head"><h3 id="sites-map-title"><%= icon("map", size: 18) %>Sedes y geocercas</h3></div>
+  <%= map_tag("overview", overview_map_config(@sites, create_url: new_admin_site_path), height: 360,
+              label: "Mapa de todas las sedes con su geocerca. Haz clic en un punto para crear una sede ahí.") %>
+</section>
 
 <% if @sites.any? %>
   <table>
-    <tr><th>Nombre</th><th>Coordenadas</th><th>Radio</th><th>Zona horaria</th><th>Empleados</th><th></th></tr>
+    <tr><th>Nombre</th><th>Coordenadas</th><th>Geocerca</th><th>Zona horaria</th><th>Empleados</th><th></th></tr>
     <% @sites.each do |site| %>
       <tr>
         <td><%= site.name %></td>
         <td><%= link_to "#{site.latitude}, #{site.longitude}", site.google_maps_url, target: "_blank", rel: "noopener" %></td>
-        <td><%= site.radius_m %> m</td>
+        <td><%= geofence_label(site) %></td>
         <td><%= site.timezone %></td>
         <td><%= @staff.fetch(site.id, 0) %></td>
         <td>

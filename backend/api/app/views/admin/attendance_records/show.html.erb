@@ -20,7 +20,7 @@
                 label: "Mapa: punto marcado frente a la geocerca de #{@record.site.name}") %>
     <dl class="geo-stats">
       <div><dt>Distancia a la sede</dt><dd><%= @record.distance_m ? "#{@record.distance_m.round} m" : "—" %></dd></div>
-      <div><dt>Radio de la geocerca</dt><dd><%= @record.site.radius_m %> m</dd></div>
+      <div><dt>Geocerca</dt><dd><%= geofence_label(@record.site) %></dd></div>
       <div><dt>Precisión del GPS</dt><dd><%= @record.accuracy_m ? "±#{@record.accuracy_m.round} m" : "—" %></dd></div>
       <div>
         <dt>Geocerca</dt>
@@ -57,7 +57,7 @@
 
   <dl class="details">
     <dt>Empleado</dt><dd><%= link_to "#{@record.employee.full_name} (#{@record.employee.code})", admin_employee_path(@record.employee) %></dd>
-    <dt>Sede</dt><dd><%= @record.site.name %> · radio <%= @record.site.radius_m %> m</dd>
+    <dt>Sede</dt><dd><%= @record.site.name %> · <%= geofence_label(@record.site) %></dd>
     <dt>Tipo</dt><dd><%= kind_label(@record.kind) %></dd>
     <dt>Motivo</dt><dd><%= reason_label(@record.rejection_reason) %> <span class="muted"><%= @record.rejection_reason %></span></dd>
     <dt>Capturada</dt><dd><%= local_time(@record.captured_at, tz, format: "%d/%m/%Y %H:%M:%S") %></dd>

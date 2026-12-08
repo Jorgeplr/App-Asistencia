@@ -5,6 +5,14 @@
 
   <div><%= f.label :name, "Nombre" %><%= f.text_field :name, required: true, autocomplete: "off" %></div>
 
+  <fieldset class="segmented">
+    <legend>Forma de la geocerca</legend>
+    <label><%= f.radio_button :shape, "circle" %><%= icon("circle", size: 16) %><span>Círculo</span></label>
+    <label><%= f.radio_button :shape, "polygon", disabled: !maps_enabled? %><%= icon("pentagon", size: 16) %><span>Polígono</span></label>
+    <% unless maps_enabled? %><span class="muted small">El polígono necesita el mapa (GOOGLE_MAPS_API_KEY).</span><% end %>
+  </fieldset>
+  <%= f.hidden_field :polygon, value: site.polygon_shape? && site.polygon ? site.polygon.to_json : "" %>
+
   <section class="map-card" aria-labelledby="site-map-title">
     <div class="map-card-head">
       <h3 id="site-map-title"><%= icon("map-pin", size: 18) %>Ubicación y geocerca</h3>
@@ -17,21 +25,30 @@
     <% if maps_enabled? %>
       <div class="map-search" data-map-search="site-map"></div>
     <% end %>
-    <%= map_tag("site-picker", site_picker_map_config(site), id: "site-map", height: 400,
-                label: "Mapa para ubicar la sede. Haz clic para colocar el pin; arrástralo o arrastra el borde del círculo para ajustar.") %>
-    <div class="map-card-foot">
+    <%= map_tag("site-picker", site_picker_map_config(site), id: "site-map", height: 420,
+                label: "Mapa para ubicar la sede y dibujar su geocerca") %>
+    <div class="map-card-foot" data-shape-only="circle" <%= "hidden" if site.polygon_shape? %>>
       <%= icon("alert-circle", size: 16) %>
       <span>Arrastra el pin para mover la sede y el borde del círculo para cambiar el radio. Los campos de abajo se actualizan solos.</span>
+    </div>
+    <div class="map-card-foot polygon-tools" data-shape-only="polygon" <%= "hidden" unless site.polygon_shape? %>>
+      <span data-polygon-info="site-map" aria-live="polite">Haz clic en el mapa para marcar las esquinas del área.</span>
+      <span class="muted small">Arrastra un punto para moverlo; clic derecho sobre un punto lo borra.</span>
+      <button type="button" class="btn ghost" data-polygon-undo="site-map" disabled><%= icon("rotate-ccw", size: 16) %><span>Deshacer punto</span></button>
+      <button type="button" class="btn ghost" data-polygon-clear="site-map" disabled><%= icon("trash", size: 16) %><span>Borrar forma</span></button>
     </div>
   </section>
 
   <div class="coords">
     <div><%= f.label :latitude, "Latitud" %><%= f.text_field :latitude, placeholder: "-2.1709980", inputmode: "decimal", required: true %></div>
     <div><%= f.label :longitude, "Longitud" %><%= f.text_field :longitude, placeholder: "-79.9223590", inputmode: "decimal", required: true %></div>
-    <div><%= f.label :radius_m, "Radio (metros)" %><%= f.number_field :radius_m, min: 1, max: 10000, step: 1, required: true %></div>
+    <div data-shape-only="circle" <%= "hidden" if site.polygon_shape? %>><%= f.label :radius_m, "Radio (metros)" %><%= f.number_field :radius_m, min: 1, max: 10000, step: 1 %></div>
   </div>
-  <p class="muted small" style="margin:-6px 0 0">
+  <p class="muted small" style="margin:-6px 0 0" data-shape-only="circle" <%= "hidden" if site.polygon_shape? %>>
     Se acepta la marcación dentro del radio; el servidor suma la precisión del GPS del celular (hasta 100 m).
+  </p>
+  <p class="muted small" style="margin:-6px 0 0" data-shape-only="polygon" <%= "hidden" unless site.polygon_shape? %>>
+    Latitud y longitud son el centro del área (se calcula al guardar). Se acepta la marcación dentro del área o a menos de la precisión del GPS de su borde (hasta 100 m).
   </p>
 
   <div>

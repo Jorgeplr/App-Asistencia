@@ -51,6 +51,10 @@ module AdminHelper
     end
   end
 
+  def geofence_label(site)
+    site.polygon_shape? ? "Polígono de #{site.polygon&.size.to_i} puntos" : "Círculo de #{site.radius_m} m"
+  end
+
   def status_tag(status)
     tag.span(STATUS_LABELS.fetch(status.to_s, status.to_s), class: "tag #{status}")
   end
