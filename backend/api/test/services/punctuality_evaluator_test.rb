@@ -64,4 +64,16 @@ class PunctualityEvaluatorTest < ActiveSupport::TestCase
     assert_nil record.punctuality
     assert_nil record.scheduled_at
   end
+
+  test "marks on a holiday are unscheduled" do
+    Holiday.create!(date: Date.new(2026, 12, 7), name: "Feriado de prueba")
+    record = evaluate("check_in", "2026-12-07 08:30")
+    assert_equal ["unscheduled", 0], [record.punctuality, record.punctuality_min]
+  end
+
+  test "uses the schedule in force on the mark's date" do
+    @employee.update!(work_schedule: nil, schedule_effective_from: "2026-12-08")
+    assert_equal "late", evaluate("check_in", "2026-12-07 08:30").punctuality
+    assert_nil evaluate("check_in", "2026-12-08 08:30").punctuality
+  end
 end

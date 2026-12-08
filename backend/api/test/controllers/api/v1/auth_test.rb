@@ -112,7 +112,7 @@ class Api::V1::AuthTest < ActionDispatch::IntegrationTest
     get "/api/v1/me", headers: auth_headers(tokens)
 
     assert_response :ok
-    assert_equal %w[attendance_method code consent_at email face_status first_name id last_attendance last_name lunch_done_today next_kind schedule site].sort, json.keys.sort
+    assert_equal %w[attendance_method code consent_at email face_status first_name id last_attendance last_name lunch_done_today next_kind schedule site today_off].sort, json.keys.sort
     assert_equal %w[id latitude longitude name polygon radius_m shape timezone].sort, json["site"].keys.sort
     assert_equal "circle", json.dig("site", "shape")
     assert_nil json.dig("site", "polygon")

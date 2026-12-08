@@ -1,0 +1,51 @@
+<nav class="crumbs" aria-label="Ruta"><%= link_to "Marcaciones", admin_attendance_records_path %><span aria-hidden="true">/</span><span aria-current="page">Marcación manual</span></nav>
+<h1 class="with-lead">Registrar marcación manual</h1>
+<p class="lead">Úsala cuando el empleado olvidó marcar o su teléfono falló. Queda verificada, con tu usuario y el motivo, y la puntualidad se calcula con su horario.</p>
+
+<%= form_with model: @manual, url: admin_attendance_records_path, scope: :manual_attendance, class: "stack" do |f| %>
+  <%= hidden_field_tag :return_to, return_to_param if return_to_param %>
+  <% if @manual.errors.any? %>
+    <div class="errors error-summary" role="alert" tabindex="-1" data-error-summary>
+      <strong><%= icon("alert-circle", size: 18) %>Revisa la marcación antes de guardar</strong>
+      <ul><% @manual.errors.full_messages.each do |message| %><li><%= message %></li><% end %></ul>
+    </div>
+  <% end %>
+
+  <div class="field">
+    <%= f.label :employee_id do %>Empleado <%= required_mark %><% end %>
+    <%= f.select :employee_id, employee_options(@manual.employee_id), { include_blank: "Elige un empleado" }, required: true,
+                 **field_aria(@manual, :employee) %>
+    <%= field_error(@manual, :employee) %>
+  </div>
+  <div class="field">
+    <%= f.label :kind do %>Tipo <%= required_mark %><% end %>
+    <%= f.select :kind, AdminHelper::KIND_LABELS.invert.to_a, {}, required: true %>
+  </div>
+  <div class="grid-2">
+    <div class="field">
+      <%= f.label :date do %>Fecha <%= required_mark %><% end %>
+      <%= f.date_field :date, required: true, max: Date.current, **field_aria(@manual, :date) %>
+      <%= field_error(@manual, :date) %>
+    </div>
+    <div class="field">
+      <%= f.label :time do %>Hora <%= required_mark %><% end %>
+      <%= f.time_field :time, required: true, step: 60, **field_aria(@manual, :time, hint: "manual_time_hint") %>
+      <p class="hint" id="manual_time_hint">Hora local de la sede del empleado.</p>
+      <%= field_error(@manual, :time) %>
+    </div>
+  </div>
+  <div class="field">
+    <%= f.label :reason do %>Motivo <%= required_mark %><% end %>
+    <%= f.text_area :reason, rows: 3, maxlength: 500, required: true,
+                    placeholder: "Ej.: olvidó marcar la salida; confirmado por su jefe.", **field_aria(@manual, :reason) %>
+    <%= field_error(@manual, :reason) %>
+  </div>
+
+  <div class="form-actions">
+    <%= link_to "Cancelar", return_to_param || admin_attendance_records_path, class: "btn ghost lg" %>
+    <%= f.button type: "submit", class: "btn lg" do %><%= icon("check", size: 18) %><span>Registrar marcación</span><% end %>
+  </div>
+<% end %>
+<script>
+  (function () { var s = document.querySelector("[data-error-summary]"); if (s) s.focus(); })();
+</script>

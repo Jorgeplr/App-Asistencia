@@ -43,7 +43,9 @@ module AdminHelper
 
   # Celda "Verificación" del listado: método + resultado clave.
   def verification_summary(record)
-    if record.fingerprint_verification?
+    if record.manual?
+      safe_join([icon("user-check", size: 16), tag.span("Manual · #{record.created_by&.email || 'RRHH'}")], " ")
+    elsif record.fingerprint_verification?
       label = record.biometric_passed? ? "Huella confirmada" : "Huella no confirmada"
       safe_join([icon("fingerprint", size: 16), tag.span(label)], " ")
     else
@@ -166,6 +168,21 @@ module AdminHelper
         (tag.span(badge, class: "nav-badge", "aria-label": "#{badge} por revisar") if badge.to_i.positive?)
       ].compact)
     end
+  end
+
+  ABSENCE_KIND_LABELS = Absence::KIND_LABELS
+
+  # Selector de empleados del panel: "Pérez Ana (EMP001)".
+  def employee_options(selected = nil)
+    options_for_select(Employee.order(:last_name, :first_name).map { |e| ["#{e.full_name} (#{e.code})", e.id] }, selected)
+  end
+
+  # "08/12/2026" o "08/12/2026 al 10/12/2026 (3 días)".
+  def absence_range_label(absence)
+    from = l(absence.starts_on, format: "%d/%m/%Y")
+    return from if absence.starts_on == absence.ends_on
+
+    "#{from} al #{l(absence.ends_on, format: '%d/%m/%Y')} (#{absence.days_count} días)"
   end
 
   def kind_label(kind)

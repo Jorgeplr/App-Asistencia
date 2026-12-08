@@ -1,5 +1,7 @@
 <h1>Marcaciones</h1>
 
+<p><%= link_to new_admin_attendance_record_path(employee_id: @filters[:employee_id]), class: "btn ok" do %><%= icon("plus", size: 18) %><span>Registrar marcación manual</span><% end %></p>
+
 <%= form_with url: admin_attendance_records_path, method: :get, class: "filters" do %>
   <div><label for="from">Desde</label><%= date_field_tag :from, @filters[:from], id: "from" %></div>
   <div><label for="to">Hasta</label><%= date_field_tag :to, @filters[:to], id: "to" %></div>
@@ -20,6 +22,10 @@
   <div>
     <label for="kind">Tipo</label>
     <%= select_tag :kind, options_for_select(AdminHelper::KIND_LABELS.invert.to_a, @filters[:kind]), include_blank: "Todos", id: "kind" %>
+  </div>
+  <div>
+    <label for="method">Origen</label>
+    <%= select_tag :method, options_for_select([["Solo manuales", "manual"]], @filters[:method]), include_blank: "Todas", id: "method" %>
   </div>
   <div><button type="submit">Filtrar</button></div>
   <div>

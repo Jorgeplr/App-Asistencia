@@ -127,6 +127,7 @@
       .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
       .field { min-width: 0; }
       .field.narrow { max-width: 320px; }
+      .field[hidden] { display: none; }
       .req { color: var(--danger); text-decoration: none; margin-left: 2px; }
       .optional { color: var(--text-subtle); font-weight: 400; }
       .hint { margin: 6px 0 0; color: var(--text-muted); font-size: 13px; line-height: 1.45; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -385,6 +386,17 @@
       .tag.unscheduled, .tag.incomplete, .tag.day_off { background: var(--neutral-soft); color: var(--neutral); }
       .tag.complete { background: var(--success-soft); color: var(--success); }
       .tag.in_progress { background: var(--primary-soft); color: var(--primary-pressed); }
+      .tag.justified, .tag.holiday, .tag.manual { background: var(--primary-soft); color: var(--primary-pressed); }
+
+      /* Pestañas (Horarios | Feriados) */
+      .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); margin: 0 0 20px; overflow-x: auto; }
+      .tabs .tab { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; color: var(--text-muted);
+                   font-weight: 600; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
+      .tabs .tab:hover { color: var(--text); text-decoration: none; }
+      .tabs .tab.active { color: var(--primary-pressed); border-bottom-color: var(--primary); }
+      .row-actions { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 13px; }
+      .history { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+      .history li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
 
       /* Reporte de horas */
       .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -441,7 +453,8 @@
           <%= nav_link "Marcaciones", admin_attendance_records_path, "clock", controllers: "attendance_records" %>
           <%= nav_link "Empleados", admin_employees_path, "users", controllers: "employees" %>
           <%= nav_link "Sedes", admin_sites_path, "building", controllers: "sites" %>
-          <%= nav_link "Horarios", admin_work_schedules_path, "calendar-clock", controllers: "work_schedules" %>
+          <%= nav_link "Horarios", admin_work_schedules_path, "calendar-clock", controllers: %w[work_schedules holidays] %>
+          <%= nav_link "Ausencias", admin_absences_path, "calendar-x", controllers: "absences" %>
           <%= nav_link "Horas", admin_timesheets_path, "sheet", controllers: "timesheets" %>
         </nav>
         <div class="user">

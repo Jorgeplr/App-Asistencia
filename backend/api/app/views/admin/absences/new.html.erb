@@ -1,0 +1,4 @@
+<nav class="crumbs" aria-label="Ruta"><%= link_to "Ausencias", admin_absences_path %><span aria-hidden="true">/</span><span aria-current="page">Nueva</span></nav>
+<h1 class="with-lead">Registrar ausencia</h1>
+<p class="lead">Los días laborables cubiertos aparecen como «Justificada» en el reporte de horas, no como falta.</p>
+<%= render "form", absence: @absence %>

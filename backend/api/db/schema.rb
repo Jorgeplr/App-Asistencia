@@ -10,9 +10,23 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_08_120000) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_08_150000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
+
+  create_table "absences", force: :cascade do |t|
+    t.bigint "employee_id", null: false
+    t.string "kind", null: false
+    t.date "starts_on", null: false
+    t.date "ends_on", null: false
+    t.text "reason"
+    t.bigint "created_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["created_by_id"], name: "index_absences_on_created_by_id"
+    t.index ["employee_id", "starts_on", "ends_on"], name: "index_absences_on_employee_id_and_starts_on_and_ends_on"
+    t.index ["employee_id"], name: "index_absences_on_employee_id"
+  end
 
   create_table "active_storage_attachments", force: :cascade do |t|
     t.string "name", null: false
@@ -79,6 +93,9 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_08_120000) do
     t.string "punctuality"
     t.integer "punctuality_min"
     t.datetime "scheduled_at"
+    t.text "manual_reason"
+    t.bigint "created_by_id"
+    t.index ["created_by_id"], name: "index_attendance_records_on_created_by_id"
     t.index ["device_id"], name: "index_attendance_records_on_device_id"
     t.index ["employee_id", "captured_at"], name: "index_attendance_records_on_employee_id_and_captured_at"
     t.index ["employee_id", "client_uuid"], name: "index_attendance_records_on_employee_id_and_client_uuid", unique: true
@@ -143,6 +160,17 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_08_120000) do
     t.index ["reviewed_by_id"], name: "index_face_templates_on_reviewed_by_id"
   end
 
+  create_table "holidays", force: :cascade do |t|
+    t.date "date", null: false
+    t.string "name", null: false
+    t.bigint "site_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["date"], name: "index_holidays_on_date_national", unique: true, where: "(site_id IS NULL)"
+    t.index ["site_id", "date"], name: "index_holidays_on_site_and_date", unique: true, where: "(site_id IS NOT NULL)"
+    t.index ["site_id"], name: "index_holidays_on_site_id"
+  end
+
   create_table "refresh_tokens", force: :cascade do |t|
     t.bigint "employee_id", null: false
     t.bigint "device_id", null: false
@@ -154,6 +182,17 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_08_120000) do
     t.index ["device_id"], name: "index_refresh_tokens_on_device_id"
     t.index ["employee_id"], name: "index_refresh_tokens_on_employee_id"
     t.index ["token_digest"], name: "index_refresh_tokens_on_token_digest", unique: true
+  end
+
+  create_table "schedule_assignments", force: :cascade do |t|
+    t.bigint "employee_id", null: false
+    t.bigint "work_schedule_id"
+    t.date "effective_from"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["employee_id", "effective_from"], name: "index_schedule_assignments_on_employee_id_and_effective_from", unique: true
+    t.index ["employee_id"], name: "index_schedule_assignments_on_employee_id"
+    t.index ["work_schedule_id"], name: "index_schedule_assignments_on_work_schedule_id"
   end
 
   create_table "sites", force: :cascade do |t|
@@ -340,8 +379,11 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_08_120000) do
     t.index ["name"], name: "index_work_schedules_on_name", unique: true
   end
 
+  add_foreign_key "absences", "admin_users", column: "created_by_id", on_delete: :nullify
+  add_foreign_key "absences", "employees", on_delete: :cascade
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
+  add_foreign_key "attendance_records", "admin_users", column: "created_by_id"
   add_foreign_key "attendance_records", "admin_users", column: "reviewed_by_id"
   add_foreign_key "attendance_records", "devices"
   add_foreign_key "attendance_records", "employees"
@@ -351,8 +393,11 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_08_120000) do
   add_foreign_key "employees", "work_schedules"
   add_foreign_key "face_templates", "admin_users", column: "reviewed_by_id"
   add_foreign_key "face_templates", "employees"
+  add_foreign_key "holidays", "sites", on_delete: :cascade
   add_foreign_key "refresh_tokens", "devices"
   add_foreign_key "refresh_tokens", "employees"
+  add_foreign_key "schedule_assignments", "employees", on_delete: :cascade
+  add_foreign_key "schedule_assignments", "work_schedules"
   add_foreign_key "solid_queue_batch_executions", "solid_queue_batches", column: "batch_id", on_delete: :cascade
   add_foreign_key "solid_queue_batch_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade
   add_foreign_key "solid_queue_blocked_executions", "solid_queue_jobs", column: "job_id", on_delete: :cascade

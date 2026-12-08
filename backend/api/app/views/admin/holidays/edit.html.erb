@@ -1,0 +1,3 @@
+<nav class="crumbs" aria-label="Ruta"><%= link_to "Feriados", admin_holidays_path(year: @holiday.date_was&.year) %><span aria-hidden="true">/</span><span aria-current="page">Editar</span></nav>
+<h1>Editar feriado</h1>
+<%= render "form", holiday: @holiday %>

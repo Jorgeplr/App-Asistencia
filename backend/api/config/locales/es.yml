@@ -8,6 +8,8 @@ es:
       face_template: "Plantilla facial"
       attendance_record: "Marcación"
       work_schedule: "Horario"
+      absence: "Ausencia"
+      holiday: "Feriado"
     attributes:
       employee:
         code: "Código"
@@ -20,6 +22,18 @@ es:
         active: "Activo"
         face_status: "Estado facial"
         work_schedule: "Horario"
+        schedule_effective_from: "Vigente desde"
+      absence:
+        employee: "Empleado"
+        kind: "Tipo"
+        starts_on: "Desde"
+        ends_on: "Hasta"
+        reason: "Motivo"
+        document: "Documento"
+      holiday:
+        date: "Fecha"
+        name: "Nombre"
+        site: "Sede"
       work_schedule:
         name: "Nombre"
         tolerance_min: "Tolerancia"
@@ -40,6 +54,8 @@ es:
         captured_at: "Hora de captura"
         status: "Estado"
         photo: "Foto"
+        manual_reason: "Motivo"
+        created_by: "Registrada por"
       admin_user:
         email: "Correo"
         password: "Contraseña"

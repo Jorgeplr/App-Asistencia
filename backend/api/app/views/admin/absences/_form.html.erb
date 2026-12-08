@@ -1,0 +1,88 @@
+<%# Ausencia justificada: empleado, tipo, rango de fechas, motivo y documento opcional. %>
+<%= form_with model: [:admin, absence], class: "stack wide", data: { absence_form: true } do |f| %>
+  <%= hidden_field_tag :return_to, return_to_param if return_to_param %>
+  <% if absence.errors.any? %>
+    <div class="errors error-summary" role="alert" tabindex="-1" data-error-summary>
+      <strong><%= icon("alert-circle", size: 18) %>Revisa la ausencia antes de guardar</strong>
+      <ul><% absence.errors.full_messages.each do |message| %><li><%= message %></li><% end %></ul>
+    </div>
+  <% end %>
+
+  <div class="grid-2">
+    <div class="field">
+      <%= f.label :employee_id do %>Empleado <%= required_mark %><% end %>
+      <%= f.select :employee_id, employee_options(absence.employee_id), { include_blank: "Elige un empleado" },
+                   required: true, **field_aria(absence, :employee) %>
+      <%= field_error(absence, :employee) %>
+    </div>
+    <div class="field">
+      <%= f.label :kind do %>Tipo <%= required_mark %><% end %>
+      <%= f.select :kind, Absence::KIND_LABELS.invert.to_a, {}, required: true, data: { absence_kind: true } %>
+    </div>
+    <div class="field">
+      <%= f.label :starts_on do %>Desde <%= required_mark %><% end %>
+      <%= f.date_field :starts_on, required: true, data: { absence_from: true }, **field_aria(absence, :starts_on) %>
+      <%= field_error(absence, :starts_on) %>
+    </div>
+    <div class="field">
+      <%= f.label :ends_on do %>Hasta <%= required_mark %><% end %>
+      <%= f.date_field :ends_on, required: true, data: { absence_to: true }, **field_aria(absence, :ends_on, hint: "absence_days_hint") %>
+      <p class="hint" id="absence_days_hint" data-absence-days aria-live="polite">Incluye ambos días.</p>
+      <%= field_error(absence, :ends_on) %>
+    </div>
+  </div>
+
+  <div class="field">
+    <%= f.label :reason do %>Motivo <span class="optional" data-reason-optional>(opcional)</span><% end %>
+    <%= f.text_area :reason, rows: 3, maxlength: 500, placeholder: "Ej.: certificado médico del IESS, vacaciones anuales…",
+                    **field_aria(absence, :reason) %>
+    <%= field_error(absence, :reason) %>
+  </div>
+
+  <div class="field">
+    <%= f.label :document do %>Documento <span class="optional">(opcional)</span><% end %>
+    <% if absence.persisted? && absence.document.attached? %>
+      <p class="hint">
+        <%= icon("file-text", size: 14) %>
+        <%= link_to absence.document.filename.to_s, document_admin_absence_path(absence), target: "_blank", rel: "noopener" %>
+        <label style="margin-left:12px"><%= check_box_tag "absence[remove_document]", "1", false %> Quitar</label>
+      </p>
+    <% end %>
+    <%= f.file_field :document, accept: ".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png",
+                     **field_aria(absence, :document, hint: "absence_document_hint") %>
+    <p class="hint" id="absence_document_hint">Certificado o respaldo en PDF, JPG o PNG, hasta 5 MB. Solo lo ven los administradores.</p>
+    <%= field_error(absence, :document) %>
+  </div>
+
+  <div class="form-actions">
+    <%= link_to "Cancelar", return_to_param || admin_absences_path, class: "btn ghost lg" %>
+    <%= f.button type: "submit", class: "btn lg" do %><%= icon("check", size: 18) %><span>Guardar ausencia</span><% end %>
+  </div>
+<% end %>
+
+<script>
+  (function () {
+    "use strict";
+    var form = document.querySelector("[data-absence-form]");
+    if (!form) return;
+    var from = form.querySelector("[data-absence-from]");
+    var to = form.querySelector("[data-absence-to]");
+    var kind = form.querySelector("[data-absence-kind]");
+    var days = form.querySelector("[data-absence-days]");
+    var optional = form.querySelector("[data-reason-optional]");
+    function refresh() {
+      if (from.value && (!to.value || to.value < from.value)) to.value = from.value;
+      to.min = from.value || "";
+      var a = Date.parse(from.value), b = Date.parse(to.value);
+      if (!isNaN(a) && !isNaN(b) && b >= a) {
+        var n = Math.round((b - a) / 86400000) + 1;
+        days.textContent = n === 1 ? "1 día." : n + " días, incluye ambos.";
+      }
+      optional.hidden = kind.value === "other";
+    }
+    form.addEventListener("change", refresh);
+    refresh();
+    var summary = form.querySelector("[data-error-summary]");
+    if (summary) summary.focus();
+  })();
+</script>

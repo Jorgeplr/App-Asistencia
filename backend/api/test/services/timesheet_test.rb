@@ -83,4 +83,37 @@ class TimesheetTest < ActiveSupport::TestCase
     assert_equal ["2026-12-07"], rows.map { |d| d.date.iso8601 }
     assert_equal "Sin horario", rows.first.schedule_label
   end
+
+  test "holidays and justified absences are not absences; working a holiday is flagged" do
+    Holiday.create!(date: Date.new(2026, 12, 8), name: "Inmaculada")
+    Absence.create!(employee: @employee, kind: "medical", starts_on: Date.new(2026, 12, 9), ends_on: Date.new(2026, 12, 9))
+    other = create_employee(first_name: "Zoe", work_schedule: @schedule)
+    build_record(other, kind: "check_in", captured_at: gye("2026-12-08 08:00"), status: "verified")
+
+    days = sheet("2026-12-08", "2026-12-09", now: gye("2026-12-10 08:00")).days
+    luis = days.select { |d| d.employee == @employee }
+    assert_equal [%w[2026-12-08 holiday], %w[2026-12-09 justified]], luis.map { |d| [d.date.iso8601, d.status] }
+    assert_equal "Feriado: Inmaculada", luis.first.schedule_label
+    assert_equal "Permiso médico", luis.last.note
+
+    zoe = days.detect { |d| d.employee == other && d.date == Date.new(2026, 12, 8) }
+    assert_equal "unscheduled", zoe.status
+    assert_equal "Trabajó en feriado", zoe.note
+
+    total = sheet("2026-12-08", "2026-12-09", now: gye("2026-12-10 08:00"), employee_id: @employee.id).totals.sole
+    assert_equal [0, 1], [total.absences, total.justified]
+  end
+
+  test "uses the schedule in force on each date" do
+    weekend = WorkSchedule.new(name: "Fin de semana", tolerance_min: 0)
+    weekend.assign_days("6" => { "enabled" => "1", "start" => "09:00", "end" => "13:00" },
+                        "0" => { "enabled" => "1", "start" => "09:00", "end" => "13:00" })
+    weekend.save!
+    @employee.update!(work_schedule: weekend, schedule_effective_from: "2026-12-09")
+
+    days = sheet("2026-12-07", "2026-12-13", now: gye("2026-12-14 08:00")).days
+    # Lun 7 y mar 8 con Oficina (faltas); desde el mié 9 solo sábado y domingo.
+    assert_equal %w[2026-12-07 2026-12-08 2026-12-12 2026-12-13], days.map { |d| d.date.iso8601 }
+    assert_equal "09:00–13:00", days.last.schedule_label
+  end
 end

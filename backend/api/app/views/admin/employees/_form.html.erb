@@ -124,7 +124,19 @@
           <%= icon("calendar-clock", size: 14) %><span data-schedule-summary><%= employee.work_schedule&.summary || "Sin horario: solo marca entrada y salida, sin cálculo de atrasos." %></span>
           <% if schedules.empty? %><%= link_to "Crea un horario", new_admin_work_schedule_path %> para controlar atrasos y almuerzo.<% end %>
         </p>
+        <%= field_error(employee, :work_schedule) %>
       </div>
+
+      <% if employee.persisted? && employee.schedule_assignments.any? %>
+        <% changed = employee.work_schedule_id != employee.work_schedule_id_was %>
+        <div class="field narrow" data-schedule-from data-original="<%= employee.work_schedule_id_was %>" <%= "hidden" unless changed || employee.errors[:schedule_effective_from].any? %>>
+          <%= f.label :schedule_effective_from, "Vigente desde" %>
+          <%= f.date_field :schedule_effective_from, value: (employee.schedule_effective_from.nil? ? employee.today : employee.schedule_effective_from),
+                           **field_aria(employee, :schedule_effective_from, hint: "employee_schedule_from_hint") %>
+          <p class="hint" id="employee_schedule_from_hint">Los días anteriores conservan el horario que tenían. Déjalo vacío para aplicarlo también a los días pasados.</p>
+          <%= field_error(employee, :schedule_effective_from) %>
+        </div>
+      <% end %>
 
       <label class="switch">
         <%= f.check_box :active, role: "switch", data: { preview: "active" } %>
@@ -198,6 +210,8 @@
         var chosen = schedule.options[schedule.selectedIndex];
         var summaryOut = document.querySelector("[data-schedule-summary]");
         if (summaryOut) summaryOut.textContent = chosen && chosen.value ? chosen.getAttribute("data-summary") : "Sin horario: solo marca entrada y salida, sin cálculo de atrasos.";
+        var fromField = form.querySelector("[data-schedule-from]");
+        if (fromField && schedule.value !== fromField.getAttribute("data-original")) fromField.hidden = false;
       }
       out("status").textContent = active ? "Activo" : "Inactivo";
       out("status").className = "tag " + (active ? "verified" : "face-none");

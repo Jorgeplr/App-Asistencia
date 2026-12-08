@@ -58,7 +58,8 @@ export interface AttendanceRecord {
   id: number;
   client_uuid: string;
   kind: AttendanceKind;
-  verification_method?: AttendanceMethod;
+  /** `manual`: la registró RRHH desde el panel (marca olvidada o falla del teléfono). */
+  verification_method?: AttendanceMethod | 'manual';
   status: AttendanceStatus;
   rejection_reason: RejectionReason | null;
   captured_at: string;
@@ -85,8 +86,15 @@ export interface ScheduleDay {
 export interface WorkSchedule {
   name: string;
   tolerance_min: number;
-  /** null si hoy es día libre. */
+  /** null si hoy es día libre o feriado. */
   today: ScheduleDay | null;
+}
+
+/** Por qué hoy no se trabaja: feriado o ausencia registrada por RRHH (vacaciones, permiso…). */
+export interface TodayOff {
+  reason: 'holiday' | 'absence';
+  /** Texto listo para mostrar: "Feriado: Navidad", "Vacaciones". */
+  label: string;
 }
 
 export interface Employee {
@@ -106,6 +114,8 @@ export interface Employee {
   schedule?: WorkSchedule | null;
   /** Ya marcó salida a almuerzo hoy (según el servidor). */
   lunch_done_today?: boolean;
+  /** null en un día normal; ausente en servidores anteriores. */
+  today_off?: TodayOff | null;
 }
 
 export interface AuthResponse {

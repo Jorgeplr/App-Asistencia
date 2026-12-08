@@ -37,9 +37,13 @@ Rails.application.routes.draw do
 
     resources :sites, except: :show
     resources :work_schedules, except: :show
+    resources :holidays, except: :show
+    resources :absences, except: :show do
+      member { get :document }
+    end
     resources :timesheets, only: :index
 
-    resources :attendance_records, only: %i[index show] do
+    resources :attendance_records, only: %i[index show new create destroy] do
       member { post :approve }
     end
 

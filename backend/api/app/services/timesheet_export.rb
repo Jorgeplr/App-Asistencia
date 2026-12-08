@@ -3,7 +3,7 @@ module TimesheetExport
   HEADERS = [
     "Fecha", "Día", "Código", "Empleado", "Sede", "Horario del día", "Entrada", "Salida a almuerzo", "Regreso de almuerzo",
     "Salida", "Horas trabajadas", "Minutos trabajados", "Atraso (min)", "Almuerzo excedido (min)",
-    "Salida anticipada (min)", "Estado"
+    "Salida anticipada (min)", "Estado", "Novedad"
   ].freeze
 
   module_function
@@ -26,7 +26,8 @@ module TimesheetExport
       day.late_min,
       day.lunch_exceeded_min,
       day.early_leave_min,
-      Timesheet::STATUS_LABELS.fetch(day.status, day.status)
+      Timesheet::STATUS_LABELS.fetch(day.status, day.status),
+      day.note
     ]
   end
 

@@ -7,6 +7,15 @@
                   form: { class: "inline", onsubmit: "return confirm('¿Marcar como verificada?')" } %>
   </div>
 <% end %>
+<% if @record.manual? %>
+  <div class="actions">
+    <span class="spacer"></span>
+    <%= button_to admin_attendance_record_path(@record), method: :delete, class: "btn danger",
+                  form: { class: "inline", onsubmit: "return confirm('¿Eliminar esta marcación manual? Se recalcula la puntualidad del resto del día.')" } do %>
+      <%= icon("trash", size: 16) %><span>Eliminar marcación manual</span>
+    <% end %>
+  </div>
+<% end %>
 
 <% if @record.google_maps_url %>
   <section class="map-card" style="margin-bottom:20px" aria-labelledby="record-map-title">
@@ -38,7 +47,15 @@
 
 <div class="grid2">
   <div>
-    <% if @record.fingerprint_verification? %>
+    <% if @record.manual? %>
+      <div class="card biometric">
+        <span class="biometric-icon ok"><%= icon("user-check", size: 40) %></span>
+        <h3>Registrada manualmente por RRHH</h3>
+        <p class="muted"><%= @record.created_by&.email || "Administrador eliminado" %> · <%= local_time(@record.created_at, tz) %></p>
+        <p><strong>Motivo:</strong> <%= @record.manual_reason %></p>
+        <p class="muted small">No tiene ubicación, foto ni huella: la registró un administrador desde el panel.</p>
+      </div>
+    <% elsif @record.fingerprint_verification? %>
       <div class="card biometric">
         <span class="biometric-icon <%= @record.biometric_passed? ? "ok" : "bad" %>"><%= icon("fingerprint", size: 40) %></span>
         <h3><%= @record.biometric_passed? ? "Huella confirmada en el celular" : "Huella no confirmada" %></h3>
@@ -59,7 +76,9 @@
     <dt>Empleado</dt><dd><%= link_to "#{@record.employee.full_name} (#{@record.employee.code})", admin_employee_path(@record.employee) %></dd>
     <dt>Sede</dt><dd><%= @record.site.name %> · <%= geofence_label(@record.site) %></dd>
     <dt>Tipo</dt><dd><%= kind_label(@record.kind) %></dd>
-    <dt>Motivo</dt><dd><%= reason_label(@record.rejection_reason) %> <span class="muted"><%= @record.rejection_reason %></span></dd>
+    <% unless @record.manual? %>
+      <dt>Motivo</dt><dd><%= reason_label(@record.rejection_reason) %> <span class="muted"><%= @record.rejection_reason %></span></dd>
+    <% end %>
     <dt>Capturada</dt><dd><%= local_time(@record.captured_at, tz, format: "%d/%m/%Y %H:%M:%S") %></dd>
     <dt>Puntualidad</dt>
     <dd>

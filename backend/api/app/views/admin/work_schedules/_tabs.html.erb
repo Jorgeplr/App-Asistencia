@@ -1,0 +1,7 @@
+<%# Pestañas compartidas por Horarios y Feriados. %>
+<nav class="tabs" aria-label="Horarios y feriados">
+  <%= link_to admin_work_schedules_path, class: ["tab", ("active" if controller_name == "work_schedules")].compact.join(" "),
+              "aria-current": (controller_name == "work_schedules" ? "page" : nil) do %><%= icon("calendar-clock", size: 16) %><span>Horarios</span><% end %>
+  <%= link_to admin_holidays_path, class: ["tab", ("active" if controller_name == "holidays")].compact.join(" "),
+              "aria-current": (controller_name == "holidays" ? "page" : nil) do %><%= icon("flag", size: 16) %><span>Feriados</span><% end %>
+</nav>

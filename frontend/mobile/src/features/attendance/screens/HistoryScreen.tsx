@@ -47,6 +47,8 @@ interface Row {
   /** "Atraso 12 min", "A tiempo"… si el empleado tiene horario. */
   punctuality: string | null;
   offline: boolean;
+  /** Registrada por RRHH desde el panel. */
+  manual: boolean;
   localUuid: string | null;
 }
 
@@ -67,6 +69,7 @@ function fromRecord(r: AttendanceRecord): Row {
     detail: rejectionText(r.rejection_reason),
     punctuality: punctualityText(r),
     offline: r.offline,
+    manual: r.verification_method === 'manual',
     localUuid: null,
   };
 }
@@ -103,6 +106,7 @@ export default function HistoryScreen() {
               : 'Se enviará cuando haya conexión.',
         punctuality: null,
         offline: true,
+        manual: false,
         localUuid: i.client_uuid,
       }));
 
@@ -202,7 +206,7 @@ export default function HistoryScreen() {
                 accessible
                 accessibilityLabel={`${KIND_LABEL[item.kind]}, ${when}${
                   item.offline ? ', sin conexión' : ''
-                }${item.punctuality ? `, ${item.punctuality}` : ''}. Estado: ${visual.label}.${item.detail ? ` ${item.detail}` : ''}`}
+                }${item.manual ? ', registrada por RRHH' : ''}${item.punctuality ? `, ${item.punctuality}` : ''}. Estado: ${visual.label}.${item.detail ? ` ${item.detail}` : ''}`}
               >
                 <IconTile
                   name={KIND_ICON[item.kind]}
@@ -214,6 +218,7 @@ export default function HistoryScreen() {
                   <AppText variant="caption" tone="muted" style={styles.time}>
                     {when}
                     {item.offline ? ' · sin conexión' : ''}
+                    {item.manual ? ' · registrada por RRHH' : ''}
                     {item.punctuality ? ` · ${item.punctuality}` : ''}
                   </AppText>
                 </View>

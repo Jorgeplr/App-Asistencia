@@ -11,6 +11,8 @@ class WorkSchedule < ApplicationRecord
   has_many :days, -> { order(:wday) }, class_name: "WorkScheduleDay", dependent: :delete_all,
                                       inverse_of: :work_schedule, autosave: true, validate: false
   has_many :employees, dependent: :restrict_with_error
+  # Un horario que aparece en el historial de alguien no se borra: el reporte de días pasados depende de él.
+  has_many :schedule_assignments, dependent: :restrict_with_error
 
   normalizes :name, with: ->(name) { name.to_s.strip }
 

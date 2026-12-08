@@ -1,0 +1,35 @@
+<%= render "admin/work_schedules/tabs" %>
+<h1 class="with-lead">Feriados <%= @year %></h1>
+<p class="lead">En un feriado nadie tiene que marcar: el reporte de horas no cuenta falta y señala a quien trabajó. Registra los feriados trasladados con la fecha en que se descansa.</p>
+
+<div class="actions">
+  <%= link_to new_admin_holiday_path, class: "btn ok" do %><%= icon("plus", size: 18) %><span>Agregar feriado</span><% end %>
+  <span class="spacer"></span>
+  <nav class="segmented" aria-label="Año">
+    <% @years.each do |year| %>
+      <%= link_to year, admin_holidays_path(year: year), class: ["btn", ("ghost" unless year == @year)].compact.join(" "),
+                  "aria-current": (year == @year ? "page" : nil) %>
+    <% end %>
+  </nav>
+</div>
+
+<% if @holidays.any? %>
+  <table>
+    <tr><th>Fecha</th><th>Día</th><th>Nombre</th><th>Alcance</th><th></th></tr>
+    <% @holidays.each do |holiday| %>
+      <tr>
+        <td class="time-cell"><%= l(holiday.date, format: "%d/%m/%Y") %></td>
+        <td><%= WorkSchedule::DAY_NAMES[holiday.date.wday] %></td>
+        <td><strong><%= holiday.name %></strong></td>
+        <td><%= holiday.site ? holiday.site.name : tag.span("Todas las sedes", class: "muted") %></td>
+        <td>
+          <%= link_to "Editar", edit_admin_holiday_path(holiday) %>
+          <%= button_to "Borrar", admin_holiday_path(holiday), method: :delete, class: "btn ghost",
+                        form: { class: "inline", onsubmit: "return confirm('¿Eliminar el feriado?')" } %>
+        </td>
+      </tr>
+    <% end %>
+  </table>
+<% else %>
+  <div class="empty">No hay feriados registrados en <%= @year %>. Agrega los nacionales y los locales de cada sede.</div>
+<% end %>

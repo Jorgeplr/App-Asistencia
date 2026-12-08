@@ -30,17 +30,31 @@ class EmployeePresenter
       last_attendance: last && AttendanceRecordPresenter.new(last).as_json,
       next_kind: @employee.next_kind,
       schedule: schedule_json,
-      lunch_done_today: @employee.lunch_done_today?
+      lunch_done_today: @employee.lunch_done_today?,
+      today_off: today_off_json
     }
   end
 
   private
 
-  # Horario asignado y lo que toca hoy (null si hoy es libre).
+  def today
+    @today ||= @employee.today
+  end
+
+  # Horario vigente hoy y lo que toca (today null si hoy es libre o feriado).
   def schedule_json
-    schedule = @employee.work_schedule
+    schedule = @employee.work_schedule_on(today)
     return nil unless schedule
 
-    { name: schedule.name, tolerance_min: schedule.tolerance_min, today: @employee.schedule_day_on&.as_api_json }
+    { name: schedule.name, tolerance_min: schedule.tolerance_min, today: @employee.schedule_day_on(today)&.as_api_json }
+  end
+
+  # Por qué hoy no se trabaja: feriado o ausencia registrada por RRHH (null si es un día normal).
+  def today_off_json
+    if (holiday = @employee.holiday_on(today))
+      { reason: "holiday", label: "Feriado: #{holiday.name}" }
+    elsif (absence = @employee.absence_on(today))
+      { reason: "absence", label: absence.kind_label }
+    end
   end
 end

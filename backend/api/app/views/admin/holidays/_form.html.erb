@@ -1,0 +1,31 @@
+<%= form_with model: [:admin, holiday], class: "stack" do |f| %>
+  <% if holiday.errors.any? %>
+    <div class="errors error-summary" role="alert" tabindex="-1" data-error-summary>
+      <strong><%= icon("alert-circle", size: 18) %>Revisa el feriado antes de guardar</strong>
+      <ul><% holiday.errors.full_messages.each do |message| %><li><%= message %></li><% end %></ul>
+    </div>
+  <% end %>
+  <div class="field">
+    <%= f.label :date do %>Fecha <%= required_mark %><% end %>
+    <%= f.date_field :date, required: true, **field_aria(holiday, :date) %>
+    <%= field_error(holiday, :date) %>
+  </div>
+  <div class="field">
+    <%= f.label :name do %>Nombre <%= required_mark %><% end %>
+    <%= f.text_field :name, required: true, maxlength: 80, placeholder: "Navidad", autocomplete: "off", **field_aria(holiday, :name) %>
+    <%= field_error(holiday, :name) %>
+  </div>
+  <div class="field">
+    <%= f.label :site_id, "Alcance" %>
+    <%= f.select :site_id, options_from_collection_for_select(Site.order(:name), :id, :name, holiday.site_id),
+                 { include_blank: "Todas las sedes (nacional)" }, "aria-describedby": "holiday_site_hint" %>
+    <p class="hint" id="holiday_site_hint">Elige una sede para un feriado local (p. ej. fundación de la ciudad).</p>
+  </div>
+  <div class="form-actions">
+    <%= link_to "Cancelar", admin_holidays_path(year: holiday.date&.year), class: "btn ghost lg" %>
+    <%= f.button type: "submit", class: "btn lg" do %><%= icon("check", size: 18) %><span>Guardar feriado</span><% end %>
+  </div>
+<% end %>
+<script>
+  (function () { var s = document.querySelector("[data-error-summary]"); if (s) s.focus(); })();
+</script>

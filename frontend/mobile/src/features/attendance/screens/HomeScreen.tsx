@@ -76,6 +76,15 @@ export default function HomeScreen() {
     lunchDoneToday: Boolean(employee.lunch_done_today),
   });
   const otherKinds = KINDS.filter((k) => k !== nextKind);
+  // Feriado o ausencia registrada por RRHH; si no, el horario del día.
+  const todayOff = employee.today_off ?? null;
+  const dayText = todayOff
+    ? { text: `Hoy: ${todayOff.label}`, a11y: `Hoy no trabajas: ${todayOff.label}` }
+    : schedule
+      ? today
+        ? { text: `Hoy ${scheduleDayText(today)}`, a11y: `Horario de hoy: ${scheduleDayText(today)}` }
+        : { text: 'Hoy es tu día libre', a11y: 'Hoy es tu día libre' }
+      : null;
 
   function goMark(kind: (typeof KINDS)[number]) {
     setShowOthers(false);
@@ -129,15 +138,11 @@ export default function HomeScreen() {
           </AppText>
         </View>
 
-        {schedule ? (
-          <View
-            style={styles.sitePill}
-            accessible
-            accessibilityLabel={today ? `Horario de hoy: ${scheduleDayText(today)}` : 'Hoy es tu día libre'}
-          >
-            <Icon name="calendar-outline" size="sm" color={colors.onPrimaryMuted} />
+        {dayText ? (
+          <View style={styles.sitePill} accessible accessibilityLabel={dayText.a11y}>
+            <Icon name={todayOff ? 'sunny-outline' : 'calendar-outline'} size="sm" color={colors.onPrimaryMuted} />
             <AppText variant="label" tone="onPrimary" numberOfLines={2} style={styles.siteText}>
-              {today ? `Hoy ${scheduleDayText(today)}` : 'Hoy es tu día libre'}
+              {dayText.text}
             </AppText>
           </View>
         ) : null}

@@ -4,10 +4,10 @@ module AttendanceExport
     "ID", "Código", "Empleado", "Sede", "Tipo", "Estado", "Motivo",
     "Capturada", "Hora programada", "Puntualidad", "Minutos", "Recibida", "Latitud", "Longitud", "Precisión (m)", "Distancia (m)",
     "Dentro de geocerca", "Verificación", "Huella confirmada", "Similitud", "Spoof", "Offline", "Ubicación simulada",
-    "Revisado por", "Revisado el"
+    "Revisado por", "Revisado el", "Motivo manual"
   ].freeze
 
-  VERIFICATION_LABELS = { "fingerprint" => "Huella", "face" => "Rostro" }.freeze
+  VERIFICATION_LABELS = { "fingerprint" => "Huella", "face" => "Rostro", "manual" => "Manual (RRHH)" }.freeze
   KIND_LABELS = {
     "check_in" => "Entrada", "lunch_out" => "Salida a almuerzo", "lunch_in" => "Regreso de almuerzo", "check_out" => "Salida"
   }.freeze
@@ -48,7 +48,8 @@ module AttendanceExport
       yes_no(record.offline),
       yes_no(record.mocked_location),
       record.reviewed_by&.email,
-      format_time(record.reviewed_at, tz)
+      format_time(record.reviewed_at, tz),
+      record.manual_reason
     ]
   end
 

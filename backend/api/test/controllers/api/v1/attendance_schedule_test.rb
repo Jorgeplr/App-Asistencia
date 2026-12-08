@@ -87,4 +87,29 @@ class Api::V1::AttendanceScheduleTest < ActionDispatch::IntegrationTest
     assert_nil json["schedule"]
     assert_equal "check_in", json["next_kind"]
   end
+
+  test "/me tells why today is off: holiday or absence" do
+    Holiday.create!(date: Date.new(2026, 12, 25), name: "Navidad")
+    Absence.create!(employee: @employee, kind: "vacation", starts_on: Date.new(2026, 12, 28), ends_on: Date.new(2026, 12, 31))
+
+    travel_to gye("2026-12-25 09:00") do
+      @tokens = login!(@employee)
+      get "/api/v1/me", headers: auth_headers(@tokens)
+      assert_equal({ "reason" => "holiday", "label" => "Feriado: Navidad" }, json["today_off"])
+      assert_nil json.dig("schedule", "today")
+      assert_equal "check_in", json["next_kind"]
+    end
+
+    travel_to gye("2026-12-28 09:00") do
+      @tokens = login!(@employee)
+      get "/api/v1/me", headers: auth_headers(@tokens)
+      assert_equal({ "reason" => "absence", "label" => "Vacaciones" }, json["today_off"])
+    end
+
+    travel_to gye("2026-12-23 09:00") do
+      @tokens = login!(@employee)
+      get "/api/v1/me", headers: auth_headers(@tokens)
+      assert_nil json["today_off"]
+    end
+  end
 end

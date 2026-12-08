@@ -5,6 +5,7 @@ class Site < ApplicationRecord
 
   has_many :employees, dependent: :restrict_with_error
   has_many :attendance_records, dependent: :restrict_with_error
+  has_many :holidays, dependent: :delete_all
 
   before_validation :derive_geometry
 

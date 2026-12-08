@@ -1,0 +1,46 @@
+<h1 class="with-lead">Ausencias</h1>
+<p class="lead">Vacaciones y permisos por días completos. En el reporte de horas, esos días cuentan como justificados y no como falta.</p>
+
+<p><%= link_to new_admin_absence_path, class: "btn ok" do %><%= icon("plus", size: 18) %><span>Registrar ausencia</span><% end %></p>
+
+<%= form_with url: admin_absences_path, method: :get, class: "filters" do %>
+  <div>
+    <label for="employee_id">Empleado</label>
+    <%= select_tag :employee_id, employee_options(@filters[:employee_id]), include_blank: "Todos", id: "employee_id" %>
+  </div>
+  <div>
+    <label for="kind">Tipo</label>
+    <%= select_tag :kind, options_for_select(Absence::KIND_LABELS.invert.to_a, @filters[:kind]), include_blank: "Todos", id: "kind" %>
+  </div>
+  <div><label for="from">Desde</label><%= date_field_tag :from, @filters[:from], id: "from" %></div>
+  <div><label for="to">Hasta</label><%= date_field_tag :to, @filters[:to], id: "to" %></div>
+  <div><button type="submit">Filtrar</button></div>
+<% end %>
+
+<% if @absences.any? %>
+  <table>
+    <tr><th>Empleado</th><th>Tipo</th><th>Fechas</th><th>Motivo</th><th>Documento</th><th>Registrada por</th><th></th></tr>
+    <% @absences.each do |absence| %>
+      <tr>
+        <td><%= link_to absence.employee.full_name, admin_employee_path(absence.employee) %> <span class="muted"><%= absence.employee.code %></span></td>
+        <td><span class="tag justified"><%= absence.kind_label %></span></td>
+        <td class="time-cell"><%= absence_range_label(absence) %></td>
+        <td><%= absence.reason.presence || tag.span("—", class: "muted") %></td>
+        <td>
+          <% if absence.document.attached? %>
+            <%= link_to document_admin_absence_path(absence), target: "_blank", rel: "noopener" do %><%= icon("file-text", size: 16) %><span>Ver</span><% end %>
+          <% else %><span class="muted">—</span><% end %>
+        </td>
+        <td class="muted small"><%= absence.created_by&.email || "—" %></td>
+        <td>
+          <%= link_to "Editar", edit_admin_absence_path(absence) %>
+          <%= button_to "Borrar", admin_absence_path(absence), method: :delete, class: "btn ghost",
+                        form: { class: "inline", onsubmit: "return confirm('¿Eliminar la ausencia? Esos días volverán a contar como falta si no hay marcas.')" } %>
+        </td>
+      </tr>
+    <% end %>
+  </table>
+  <%== pagy_nav(@pagy) if @pagy.pages > 1 %>
+<% else %>
+  <div class="empty">Sin ausencias con estos filtros.</div>
+<% end %>

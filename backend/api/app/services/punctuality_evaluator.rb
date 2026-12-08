@@ -1,20 +1,22 @@
-# Califica una marcación contra el horario del empleado, en la zona de su sede, y guarda la instantánea
-# (punctuality, punctuality_min, scheduled_at). Sin horario no hace nada. No cambia el estado de la marcación.
+# Califica una marcación contra el horario vigente del empleado ese día, en la zona de su sede, y guarda la
+# instantánea (punctuality, punctuality_min, scheduled_at). Sin horario no hace nada. Un feriado es día libre.
+# No cambia el estado de la marcación.
 class PunctualityEvaluator
   def initialize(record)
     @record = record
   end
 
   def call
-    schedule = @record.employee&.work_schedule
-    return @record.assign_attributes(punctuality: nil, punctuality_min: nil, scheduled_at: nil) unless schedule
-
     tz = @record.time_zone
     local = @record.captured_at.in_time_zone(tz)
-    day = schedule.day_for(local.wday)
+    date = local.to_date
+    employee = @record.employee
+    schedule = employee&.work_schedule_on(date)
+    return @record.assign_attributes(punctuality: nil, punctuality_min: nil, scheduled_at: nil) unless schedule
+
+    day = employee.holiday_on(date) ? nil : schedule.day_for(local.wday)
     return mark("unscheduled", 0, nil) unless day
 
-    date = local.to_date
     case @record.kind
     when "check_in" then late_check(WorkScheduleDay.at(date, day.start_min, tz), local, schedule.tolerance_min, "late")
     when "check_out" then early_check(WorkScheduleDay.at(date, day.end_min, tz), local)

@@ -34,7 +34,7 @@ module Admin
       @schedule.assign_attributes(schedule_params)
       @schedule.assign_days(days_params)
       if @schedule.save
-        redirect_to admin_work_schedules_path, notice: "Horario actualizado. Aplica desde la próxima marcación."
+        redirect_to admin_work_schedules_path, notice: "Horario actualizado. Aplica desde la próxima marcación; si las horas cambian desde una fecha, mejor crea uno nuevo y asígnalo con «Vigente desde»."
       else
         render :edit, status: :unprocessable_entity
       end
@@ -44,7 +44,7 @@ module Admin
       if @schedule.destroy
         redirect_to admin_work_schedules_path, notice: "Horario eliminado."
       else
-        redirect_to admin_work_schedules_path, alert: "No se puede eliminar: tiene empleados asignados. Cámbiales el horario primero."
+        redirect_to admin_work_schedules_path, alert: "No se puede eliminar: tiene empleados asignados o aparece en su historial (el reporte de días pasados lo usa)."
       end
     end
 

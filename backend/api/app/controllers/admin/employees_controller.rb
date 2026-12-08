@@ -77,7 +77,7 @@ module Admin
     end
 
     def employee_params
-      params.require(:employee).permit(:code, :document_id, :first_name, :last_name, :email, :password, :site_id, :work_schedule_id, :active)
+      params.require(:employee).permit(:code, :document_id, :first_name, :last_name, :email, :password, :site_id, :work_schedule_id, :schedule_effective_from, :active)
     end
   end
 end

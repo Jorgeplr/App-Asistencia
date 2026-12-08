@@ -77,14 +77,16 @@ Errores comunes: `401 unauthorized` · `401 token_expired` · `403 device_mismat
     "name": "Oficina", "tolerance_min": 5,
     "today": { "start": "08:00", "end": "17:00", "lunch_start": "13:00", "lunch_end": "14:00" }
   },
-  "lunch_done_today": false
+  "lunch_done_today": false,
+  "today_off": null
 }
 ```
 
 Horario (`schedule`):
 
-- `schedule` es `null` si el empleado no tiene horario: solo marca `check_in`/`check_out` y no hay puntualidad.
-- `schedule.today` es `null` si hoy es día libre; `lunch_start`/`lunch_end` son `null` si hoy no hay almuerzo. Horas `HH:MM` en la zona de la sede.
+- `schedule` es el horario vigente hoy según el historial del empleado; `null` si no tiene: solo marca `check_in`/`check_out` y no hay puntualidad.
+- `schedule.today` es `null` si hoy es día libre o feriado; `lunch_start`/`lunch_end` son `null` si hoy no hay almuerzo. Horas `HH:MM` en la zona de la sede.
+- `today_off` explica por qué hoy no se trabaja: `null`, `{ "reason": "holiday", "label": "Feriado: Navidad" }` o `{ "reason": "absence", "label": "Vacaciones" }` (ausencia registrada por RRHH). Es informativo: no bloquea marcar.
 - `next_kind` sigue el orden del día con las marcas no rechazadas de hoy: ninguna → `check_in`; `check_in` → `lunch_out` si hoy hay almuerzo y `lunch_done_today` es `false`, si no `check_out`; `lunch_out` → `lunch_in`; `lunch_in` → `check_out`; `check_out` → `check_in`. La app aplica la misma regla a su cola offline.
 
 `site.shape` es `circle` o `polygon`:
@@ -129,7 +131,7 @@ Si `face_status == approved` → `409 already_enrolled` (RRHH debe resetear).
 201/200 `AttendanceRecord`:
 ```json
 {
-  "id": 10, "client_uuid": "...", "kind": "check_in", "verification_method": "fingerprint|face",
+  "id": 10, "client_uuid": "...", "kind": "check_in", "verification_method": "fingerprint|face|manual",
   "status": "pending|verified|rejected|flagged",
   "rejection_reason": null,
   "captured_at": "...", "received_at": "...",
@@ -141,7 +143,9 @@ Si `face_status == approved` → `409 already_enrolled` (RRHH debe resetear).
 }
 ```
 
-Puntualidad: se calcula al recibir la marcación contra el horario del empleado (zona de la sede) y no cambia después aunque se edite el horario. No afecta `status`. `null` en los tres campos si el empleado no tiene horario.
+Puntualidad: se calcula al recibir la marcación contra el horario vigente del empleado en esa fecha (zona de la sede) y no cambia después aunque se edite el horario. No afecta `status`. `null` en los tres campos si el empleado no tenía horario. Un feriado cuenta como día libre.
+
+`verification_method: "manual"`: la registró RRHH desde el panel (marca olvidada o falla del teléfono); llega `verified`, sin ubicación ni foto. Al crear o borrar una manual, el servidor recalcula la puntualidad de las marcas posteriores del mismo día.
 
 | `kind` | `scheduled_at` | `punctuality` |
 |---|---|---|
@@ -149,7 +153,7 @@ Puntualidad: se calcula al recibir la marcación contra el horario del empleado 
 | `lunch_out` | inicio del almuerzo | `on_time` (`unscheduled` si ese día no hay almuerzo) |
 | `lunch_in` | salida a almuerzo + duración permitida (o fin del almuerzo) | `lunch_exceeded` con los minutos de más si pasan `tolerance_min` |
 | `check_out` | salida | `early_leave` con los minutos que faltaban |
-| cualquiera en día libre | `null` | `unscheduled` |
+| cualquiera en día libre o feriado | `null` | `unscheduled` |
 
 Orden de verificación (`AttendanceVerifier`) y `rejection_reason`. Cada marcación guarda su `verification_method`, así las offline creadas antes de cambiar `ATTENDANCE_METHOD` se verifican con el suyo.
 
@@ -177,4 +181,4 @@ RRHH puede pasar `flagged`/`rejected` a `verified` manualmente en el panel (guar
 ---
 
 ## 3. Panel `/admin` (Rails ERB, sesión)
-Login `AdminUser`. Secciones: Dashboard, Empleados (CRUD, reset contraseña, reset dispositivo, reset rostro), Enrolamientos (aprobar/rechazar con fotos), Sedes, Marcaciones (filtros, foto, mapa, aprobar manual, export CSV/XLSX).
+Login `AdminUser`. Secciones: Dashboard, Empleados (CRUD, reset contraseña, reset dispositivo, reset rostro, historial de horarios con "vigente desde"), Enrolamientos (aprobar/rechazar con fotos), Sedes, Marcaciones (filtros, foto, mapa, aprobar manual, marcación manual con motivo, export CSV/XLSX), Horarios y Feriados (nacionales o por sede), Ausencias (vacaciones y permisos con documento), Horas (reporte con faltas, justificadas y feriados; CSV/XLSX).

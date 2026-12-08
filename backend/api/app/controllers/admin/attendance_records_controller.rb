@@ -22,7 +22,37 @@ module Admin
     end
 
     def show
-      @record = AttendanceRecord.includes(:employee, :site, :device, :reviewed_by).find(params[:id])
+      @record = AttendanceRecord.includes(:employee, :site, :device, :reviewed_by, :created_by).find(params[:id])
+    end
+
+    # Marcación manual: RRHH la registra cuando el empleado olvidó marcar o el teléfono falló.
+    def new
+      @manual = ManualAttendance.new(employee_id: params[:employee_id], kind: params[:kind].presence || "check_in",
+                                     date: params[:date].presence || Date.current)
+    end
+
+    def create
+      @manual = ManualAttendance.new(params.require(:manual_attendance).permit(:employee_id, :kind, :date, :time, :reason))
+      if @manual.save(current_admin)
+        redirect_to return_to_param || admin_attendance_record_path(@manual.record), notice: "Marcación manual registrada."
+      else
+        render :new, status: :unprocessable_entity
+      end
+    end
+
+    # Solo las manuales se pueden eliminar (las de la app son la evidencia de lo que pasó).
+    def destroy
+      record = AttendanceRecord.find(params[:id])
+      unless record.manual?
+        return redirect_to admin_attendance_record_path(record), alert: "Solo se pueden eliminar las marcaciones manuales."
+      end
+
+      employee = record.employee
+      AttendanceRecord.transaction do
+        record.destroy!
+        ManualAttendance.reevaluate_after(record)
+      end
+      redirect_to admin_employee_path(employee), notice: "Marcación manual eliminada."
     end
 
     def approve
@@ -38,11 +68,11 @@ module Admin
     private
 
     def filter_params
-      params.permit(:from, :to, :site_id, :employee_id, :status, :kind).to_h.symbolize_keys
+      params.permit(:from, :to, :site_id, :employee_id, :status, :kind, :method).to_h.symbolize_keys
     end
 
     def filtered_scope
-      scope = AttendanceRecord.includes(:employee, :site, :reviewed_by).recent_first
+      scope = AttendanceRecord.includes(:employee, :site, :reviewed_by, :created_by).recent_first
       from = safe_date(@filters[:from])
       to = safe_date(@filters[:to])
       scope = scope.where(captured_at: from.in_time_zone.beginning_of_day..) if from
@@ -51,6 +81,7 @@ module Admin
       scope = scope.where(employee_id: @filters[:employee_id]) if @filters[:employee_id].present?
       scope = scope.where(status: @filters[:status]) if AttendanceRecord::STATUSES.include?(@filters[:status])
       scope = scope.where(kind: @filters[:kind]) if AttendanceRecord::KINDS.include?(@filters[:kind])
+      scope = scope.where(verification_method: AttendanceRecord::MANUAL) if @filters[:method] == AttendanceRecord::MANUAL
       scope
     end
 
